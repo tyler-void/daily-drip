@@ -50,11 +50,20 @@ export async function postShop<S extends PostState>(deps: PostDeps<S>): Promise<
 }
 
 /**
+ * A night market already in a stored snapshot, posted without fetching: at startup, so one fetched
+ * before a restart (or before this feature) goes out now rather than after the next reset.
+ */
+export async function postStoredNight<S extends PostState>(deps: Pick<PostDeps<S>, "state" | "save" | "withLock" | "notifier" | "sleep">, snapshot: ShopSnapshot | null | undefined): Promise<void> {
+  if (!snapshot?.night) return;
+  await deps.withLock(() => postNight(deps, snapshot));
+}
+
+/**
  * The Night Market, once per night market (spec: Night Market). Best-effort: the daily shop is already
  * posted, so a failure here is logged and the next run tries again (lastNightSent is written only once
  * Discord accepts the post).
  */
-async function postNight<S extends PostState>(deps: PostDeps<S>, snapshot: ShopSnapshot): Promise<void> {
+async function postNight<S extends PostState>(deps: Pick<PostDeps<S>, "state" | "save" | "notifier" | "sleep">, snapshot: ShopSnapshot): Promise<void> {
   const night = snapshot.night;
   if (!night?.offers.length || Date.parse(night.expiresAt) <= Date.now()) return;
   const key = nightKey(night);

@@ -23,7 +23,7 @@ import { createHenrik } from "./henrik.ts";
 import { canStartLink, completeLink, fetchMemberShop, linkDeadText, type MemberDeps, memberSession } from "./members.ts";
 import { checkDiscordSetup, createChannelPoster, type DiscordMessage, createPersonNotifier, DisallowedIntentsError, DiscordSetupError, startDiscord } from "./notify/discord.ts";
 import type { Notifier } from "./notify/notifier.ts";
-import { postShop } from "./post.ts";
+import { postShop, postStoredNight } from "./post.ts";
 import { createCoach } from "./coach.ts";
 import { S, setStrings } from "./strings.ts";
 import { createGemini, DEFAULT_GEMINI_MODELS } from "./gemini.ts";
@@ -270,6 +270,13 @@ const memberScheduler = memberDeps
     })
   : null;
 memberScheduler?.start();
+// Night markets already in today's stored snapshots go out now, not after the next reset (members
+// only run when their shop expires). No fetch: nothing signs in.
+for (const account of Object.values(state.accounts)) {
+  const member = account.role === "member" ? account.member : null;
+  if (!member?.snapshot?.night) continue;
+  void postStoredNight({ state: member, save: () => saveState(state), withLock, notifier: memberNotifier(account.discordUserId) }, member.snapshot);
+}
 
 // ---------- match recaps (Match Recap Spec) ----------
 

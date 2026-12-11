@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createLock } from "../src/lock.ts";
 import type { Notifier } from "../src/notify/notifier.ts";
-import { postShop, SEND_RETRY_DELAYS_MS, withRetries } from "../src/post.ts";
+import { postShop, postStoredNight, SEND_RETRY_DELAYS_MS, withRetries } from "../src/post.ts";
 import type { ShopOffer, ShopSnapshot } from "../src/shop.ts";
 import { emptyState } from "../src/state.ts";
 
@@ -146,6 +146,17 @@ describe("the Night Market", () => {
     expect(s.nights).toHaveLength(0);
     expect(s.state.lastNightSent ?? null).toBeNull();
     await postShop(s.deps);
+    expect(s.nights).toHaveLength(1);
+  });
+
+  test("one in a stored snapshot is posted at startup without a fetch, once", async () => {
+    const s = setup();
+    let fetched = 0;
+    s.deps.fetchShop = async () => { fetched++; return snapshot(); };
+    await postStoredNight(s.deps, { ...snapshot(), night: NIGHT });
+    await postStoredNight(s.deps, { ...snapshot(), night: NIGHT });
+    expect(fetched).toBe(0);
+    expect(s.sent).toHaveLength(0);
     expect(s.nights).toHaveLength(1);
   });
 
