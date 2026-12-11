@@ -21,6 +21,13 @@ const ICON = {
   mute: () => svg('<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="m22 9-6 6M16 9l6 6"/>', "i s"),
   prev: () => svg('<path d="m15 18-6-6 6-6"/>', "i s"),
   next: () => svg('<path d="m9 18 6-6-6-6"/>', "i s"),
+  // The section tabs: wishlist (heart), collection (gem), shops (bag), stats (bars), agents (a helmeted head), settings (sliders).
+  wishlist: () => svg('<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>', "i s"),
+  collection: () => svg('<path d="M6 3h12l4 6-10 12L2 9Z"/><path d="M11 3 8 9l4 12 4-12-3-6"/><path d="M2 9h20"/>', "i s"),
+  shops: () => svg('<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>', "i s"),
+  stats: () => svg('<path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-9"/>', "i s"),
+  agents: () => svg('<path d="M12 2a6 6 0 0 0-6 6v3l2 3h8l2-3V8a6 6 0 0 0-6-6Z"/><path d="M8.5 9.5h7"/><path d="M5 22a7 7 0 0 1 14 0"/>', "i s"),
+  settings: () => svg('<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>', "i s"),
   eye: () => svg('<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>', "i s"),
 };
 
@@ -29,7 +36,7 @@ let T = {};
 let skins = [];
 let byName = new Map();
 let state = { entries: [], today: [], offers: [], night: null, owned: null, max: 25 };
-const SECTIONS = ["wishlist", "collection", "shops", "stats", "settings"];
+const SECTIONS = ["wishlist", "collection", "shops", "stats", "agents", "settings"];
 let section = "wishlist";
 const cache = {};
 let statsWho = "all";
@@ -150,13 +157,23 @@ function tile(s, mark, hit, cls = "", vp = null) {
   </div>`;
 }
 
+/** The finder's results; the console's suggestions (the spread's left column) follow in render(). */
 function renderResults() {
   requestAnimationFrame(repage);
-  const box = $("#results");
-  const page = $(".page");
-  const q = query.trim();
-  page.classList.toggle("searching", q.length > 0);
-  $(".clear").classList.toggle("on", query.length > 0);
+  $(".clear")?.classList.toggle("on", query.length > 0);
+  resultsInto($("#results"), query.trim(), "results");
+}
+
+/** "Complete the set" in the spread's left column: the finder's empty state, always showing there. */
+function renderSuggest() {
+  const box = $("#suggest");
+  if (!box || !box.offsetParent) return;
+  resultsInto(box, "", "suggest");
+  requestAnimationFrame(repage);
+}
+
+function resultsInto(box, q, key) {
+  if (!box) return;
   const exact = exactSet();
   const pats = patterns();
   const today = todaySet();
@@ -169,7 +186,7 @@ function renderResults() {
     const missing = skins.filter((s) => lines.has(s.l) && markOf(s, exact, pats) === "" && !owned.has(fold(s.n)));
     const pool = missing.length ? missing : skins.filter((s) => rarityRank(s.r) === 0);
     const title = missing.length ? T.actSuggest : T.actRarest;
-    box.innerHTML = `<div class="rhead"><h2 class="rtitle">${esc(title)}</h2>${pagerHtml("results")}</div><div class="groups" data-paged="results">${grouped(pool.slice(0, 90).map((s) => ({ s, score: 0 })))
+    box.innerHTML = `<div class="rhead"><h2 class="rtitle">${esc(title)}</h2>${pagerHtml(key)}</div><div class="groups" data-paged="${key}">${grouped(pool.slice(0, 90).map((s) => ({ s, score: 0 })))
       .map(
         (g) => `<section class="grp" data-peek="${esc(g.line)}" style="--n:${g.skins.length}"><div class="line"><span class="name">${esc(g.line)}</span>${g.skin.r ? `<span class="chip" style="${rc(g.skin)}">${esc(g.skin.r)}</span>` : ""}</div>
         <div class="tiles">${[...g.skins].sort((a, b) => a.n.localeCompare(b.n)).map((s) => tile(s, "", today.has(fold(s.n)))).join("")}</div></section>`,
@@ -186,10 +203,10 @@ function renderResults() {
     box.innerHTML = `<div class="rhead"><span>${esc(count)}</span>${watch}</div><div class="none">${esc(fill(T.actNoMatch, { q }))}</div>`;
     return;
   }
-  if (q !== lastQuery) pageAt.delete("results");
-  lastQuery = q;
+  if (key === "results" && q !== lastQuery) pageAt.delete("results");
+  if (key === "results") lastQuery = q;
   const groups = grouped(found.slice(0, MAX_TILES));
-  box.innerHTML = `<div class="rhead"><span>${esc(count)}</span>${watch}${pagerHtml("results")}</div><div class="groups" data-paged="results">${groups
+  box.innerHTML = `<div class="rhead"><span>${esc(count)}</span>${watch}${pagerHtml(key)}</div><div class="groups" data-paged="${key}">${groups
     .map(
       (g) => `<section class="grp" data-peek="${esc(g.line)}" style="--n:${g.skins.length}"><div class="line"><span class="name">${esc(g.line)}</span>${g.skin.r ? `<span class="chip" style="${rc(g.skin)}">${esc(g.skin.r)}</span>` : ""}</div>
       <div class="tiles">${[...g.skins].sort((a, b) => a.n.localeCompare(b.n)).map((s) => tile(s, markOf(s, exact, pats), today.has(fold(s.n)))).join("")}</div></section>`,
@@ -225,7 +242,7 @@ function renderBoard() {
     const size = hit ? "big" : rarityRank(s.r) <= 1 ? "w2" : "";
     const just = justAdded && fold(justAdded) === fold(s.n) ? "just" : "";
     const pt = paint(s);
-    return `<div class="slot ${size} ${hit ? "hit" : ""} ${just} ${pt.cls}" style="--i:${n - 1};${pt.style}" data-slot="${esc(s.n)}" data-open="${esc(s.n)}">
+    return `<div class="slot ${size} ${hit ? "hit" : ""} ${just} ${pt.cls}" style="--i:${n - 1};${pt.style}" data-slot="${esc(s.n)}" data-open="${esc(s.n)}" title="${esc(s.n)}">
       <div class="top"><span class="chip" style="${rc(s)}"><span class="rt">${esc(hit ? T.wishInShop : (s.r ?? ""))}</span></span><span class="no">${two(n)}</span></div>
       <div class="art" aria-hidden="true">${s.i ? `<img alt="" src="${esc(s.i)}">` : ""}</div>
       <div class="nm">${esc(s.n)}</div>
@@ -249,9 +266,10 @@ function renderBoard() {
     slots.push(`<button class="slot empty" data-empty aria-label="${esc(T.actSearch)}"><span class="no">${two(k)}</span>${ICON.plus()}</button>`);
   }
   board.innerHTML = slots.join("");
-  const count = $(".count");
-  count.innerHTML = `<b>${two(state.entries.length)}</b>/ ${state.max}`;
-  count.classList.toggle("full", state.entries.length >= state.max);
+  for (const count of document.querySelectorAll(".count")) {
+    count.innerHTML = `<b>${two(state.entries.length)}</b>/ ${state.max}`;
+    count.classList.toggle("full", state.entries.length >= state.max);
+  }
   fitBoard();
 }
 
@@ -315,7 +333,7 @@ function fitBoard() {
   }
 }
 let fitFrame = 0;
-addEventListener("resize", () => { cancelAnimationFrame(fitFrame); fitFrame = requestAnimationFrame(() => { fitBoard(); repage(); }); });
+addEventListener("resize", () => { cancelAnimationFrame(fitFrame); fitFrame = requestAnimationFrame(() => { fitBoard(); renderSuggest(); repage(); }); });
 
 // ---------- pages ----------
 // From a laptop up the page is one screen and never scrolls: a list longer than its box (the
@@ -374,8 +392,11 @@ function repage() {
   for (const box of document.querySelectorAll("[data-paged]")) paginate(box);
 }
 
-/** The paged list in view: search results while searching, else the open section's. */
-const pagedInView = () => [...document.querySelectorAll("[data-paged]")].find((b) => b.offsetParent && b.starts?.length > 1);
+/** The paged list in view: the finder's results while it is open, else the open section's. */
+const pagedInView = () => {
+  const open = $("#finder")?.hidden === false ? $("#finder [data-paged]") : null;
+  return [open, ...document.querySelectorAll("[data-paged]")].find((b) => b?.offsetParent && b.starts?.length > 1);
+};
 document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-turn]");
   if (!btn) return;
@@ -402,24 +423,67 @@ addEventListener("keydown", (e) => {
   turn(box, (pageAt.get(box.dataset.paged) ?? 0) + (e.key === "PageDown" ? 1 : -1));
 });
 
+/** When any tab's label doesn't fit, every tab shows only its icon (the label stays as its name and tooltip). */
+function fitTabs() {
+  const tabs = $(".tabs");
+  if (!tabs) return;
+  tabs.classList.remove("icons");
+  const cut = [...tabs.querySelectorAll("button .roll")].some((r) => r.firstElementChild.scrollWidth > r.clientWidth + 0.5);
+  tabs.classList.toggle("icons", cut);
+}
+
 function render() {
   renderBoard();
   renderToday();
   renderResults();
+  renderSuggest();
   renderSection();
 }
 
 // ---------- sections ----------
 
+/** The section whose panels slide in when its content lands (once, after a tab change). */
+let opening = null;
+/** False until the first section is shown: the page's first paint isn't a tab change. */
+let booted = false;
+const still = () => reduced() || document.documentElement.classList.contains("lite");
+const EASE_OPEN = "cubic-bezier(.16, 1, .3, 1)";
+
+/** A tab's pane opens from the console's side to the right: a soft wipe with a short slide. */
+function openPane(el) {
+  if (!el) return;
+  for (const a of el.getAnimations()) if (a.id === "open") a.cancel();
+  const frames = still()
+    ? [{ opacity: 0 }, { opacity: 1 }]
+    : [
+        { clipPath: "inset(0 100% 0 0 round 22px)", transform: "translateX(-28px)", opacity: 0.35 },
+        { clipPath: "inset(0 0% 0 0 round 0px)", transform: "translateX(0)", opacity: 1 },
+      ];
+  el.animate(frames, { id: "open", duration: still() ? 180 : 560, easing: still() ? "linear" : EASE_OPEN });
+}
+
+/** The pane's panels follow the wipe, one after another. */
+function openPanels(el) {
+  if (!el || still()) return;
+  [...el.children].slice(0, 10).forEach((c, i) =>
+    c.animate([{ opacity: 0, transform: "translateX(-22px)" }, { opacity: 1, transform: "translateX(0)" }], { duration: 460, delay: 90 + i * 60, easing: EASE_OPEN, fill: "backwards" }),
+  );
+}
+
 function go(name) {
+  const before = section;
   section = SECTIONS.includes(name) ? name : "wishlist";
   if (location.hash !== `#/${section}`) history.replaceState(null, "", `#/${section}`);
   for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-current", String(b.dataset.section === section));
   $("#board").hidden = section !== "wishlist";
   $("#view").hidden = section === "wishlist";
   if (section === "wishlist") fitBoard();
+  const changed = before !== section && booted;
+  booted = true;
+  opening = changed ? section : null;
   renderSection();
   repage();
+  if (changed) openPane(section === "wishlist" ? $("#board") : $("#view"));
 }
 
 async function load(key, path) {
@@ -431,13 +495,27 @@ function renderSection() {
   const view = $("#view");
   if (!view || section === "wishlist") return;
   view.className = `view ${section}-view`;
-  if (section === "collection") { view.innerHTML = collectionHtml(); return void repage(); }
-  const draw = { shops: [shopsHtml, "shops", "/api/shops"], stats: [statsHtml, "stats", "/api/stats"], settings: [settingsHtml, "settings", "/api/settings"] }[section];
+  const landed = () => {
+    if (opening !== section) return;
+    opening = null;
+    openPanels(view);
+  };
+  if (section === "collection") {
+    view.innerHTML = collectionHtml();
+    repage();
+    return landed();
+  }
+  const draw = { shops: [shopsHtml, "shops", "/api/shops"], stats: [statsHtml, "stats", "/api/stats"], agents: [agentsHtml, "agents", "/api/agents"], settings: [settingsHtml, "settings", "/api/settings"] }[section];
   if (!draw) return;
   const [html, key, path] = draw;
   if (!cache[key]) view.innerHTML = `<div class="view-note panel">${esc(T.actLoading)}</div>`;
   load(key, path)
-    .then((data) => { if (section === key) { view.innerHTML = html(data); repage(); } })
+    .then((data) => {
+      if (section !== key) return;
+      view.innerHTML = html(data);
+      repage();
+      landed();
+    })
     .catch((err) => { if (err.fatal) center(err.message); else view.innerHTML = `<div class="view-note panel">${esc(fill(T.actFailed, { why: err.message }))}</div>`; });
 }
 
@@ -529,6 +607,148 @@ function statsHtml(rows) {
   return `<div class="view-head"><h2>${esc(T.statsTitle)}</h2></div>${chips}<div class="stats-grid">${chart}<section class="panel">${table}</section>${list2(T.statsAgents, by("agent"))}${list2(T.statsMaps, by("map"))}</div>`;
 }
 
+// ---------- agents: the #1 agent as a mastery-style card, its numbers, and every agent owned ----------
+
+let agentPick = null;
+let agentBoardData = null;
+const agentVars = (a) => {
+  const [c1 = "313244", c2 = "11111b", c3 = c1] = a.colors ?? [];
+  return `--a1:#${c1};--a2:#${c2};--a3:#${c3};`;
+};
+const pct = (x) => `${Math.round(x * 100)}%`;
+const num = (x, d = 0) => (typeof x === "number" && !Number.isNaN(x) ? x.toFixed(d) : "–");
+
+function agentCard(a, top) {
+  const s = a.stats;
+  return `<button class="ag-card" data-flex="${esc(a.id)}" style="${agentVars(a)}" aria-label="${esc(`${T.agFlex}: ${a.name}`)}">
+    <span class="ag-bgc"></span><span class="ag-word" style="background-image:url('${esc(a.background)}')"></span>
+    <img class="ag-por" alt="" src="${esc(a.portrait)}">
+    <span class="ag-top"><span class="ag-role">${a.roleIcon ? `<img alt="" src="${esc(a.roleIcon)}">` : ""}${esc(a.role ?? "")}</span>${top ? `<span>${esc(T.agTop)}</span>` : ""}</span>
+    ${s ? `<span class="ag-badge"><small>${esc(T.agGames)}</small><b>${s.games}</b></span>` : ""}
+    <span class="ag-foot"><span class="ag-name">${esc(a.name)}</span>
+      ${s ? `<span class="ag-line">${esc(T.agWin)} ${pct(s.winRate)} · ${esc(T.agKd)} ${num(s.kd, 2)}</span><span class="ag-bar"><i style="--w:${s.winRate}"></i></span>` : `<span class="ag-line">${esc(fill(T.agNoGames, { agent: a.name }))}</span>`}
+    </span>
+    <span class="ag-sheen"></span><span class="ag-foil"></span>
+  </button>`;
+}
+
+function agentStatsHtml(a) {
+  const s = a.stats;
+  if (!s) return `<div class="ag-stats panel"><div class="view-note">${esc(fill(T.agNoGames, { agent: a.name }))}</div></div>`;
+  const tile = (v, label, hot = false) => `<div class="ag-s${hot ? " hot" : ""}"><b>${v}</b>${esc(label)}</div>`;
+  return `<div class="ag-stats panel">
+    <div class="ag-grid">
+      ${tile(s.games, T.agGames)}${tile(pct(s.winRate), T.agWin, s.winRate >= 0.5)}${tile(num(s.kd, 2), T.agKd, s.kd >= 1)}
+      ${tile(num(s.acs), T.agAcs)}${tile(`${num(s.hs)}%`, T.agHs)}${tile(num(s.adr), T.agAdr)}
+      ${tile(s.kills, T.agKills)}${tile(s.assists, T.agAssists)}${tile(s.wins, T.agWins)}
+    </div>
+    ${s.bestMap ? `<div class="ag-row"><span class="overline">${esc(T.agBestMap)}</span><b>${esc(s.bestMap.name)}</b><span class="overline">${pct(s.bestMap.winRate)} · ${s.bestMap.games}</span></div>` : ""}
+    <div class="ag-row"><span class="overline">${esc(fill(T.agForm, { n: s.form.length }))}</span><span class="ag-form">${s.form.map((r) => `<i class="${r}">${r.toUpperCase()}</i>`).join("")}</span></div>
+  </div>`;
+}
+
+function agentsHtml(board) {
+  agentBoardData = board;
+  if (!board.agents.length) return `<div class="view-note panel">${esc(T.statsNone)}</div>`;
+  const pick = board.agents.find((a) => a.id === agentPick) ?? board.agents.find((a) => a.id === board.top) ?? board.agents[0];
+  agentPick = pick.id;
+  const list = board.agents
+    .map((a) => `<button class="ag-pick" data-agent="${esc(a.id)}" aria-current="${a.id === pick.id}" title="${esc(a.name)}" style="${agentVars(a)}">${a.icon ? `<img alt="" src="${esc(a.icon)}">` : esc(a.name.slice(0, 2))}${a.stats ? `<small>${a.stats.games}</small>` : ""}</button>`)
+    .join("");
+  return `<div class="view-head"><h2>${esc(T.agTitle)}</h2></div><div class="agents">
+    ${agentCard(pick, pick.id === board.top)}
+    <div class="ag-side">
+      ${agentStatsHtml(pick)}
+      <div class="ag-roster panel"><div class="set-head"><span class="overline">${esc(fill(T.agOwned, { n: board.agents.length }))}</span>${pagerHtml("agents")}</div>
+        <div class="ag-list" data-paged="agents">${list}</div>
+        ${board.ownedKnown ? "" : `<div class="ag-note">${esc(T.agOwnedGuess)}</div>`}
+      </div>
+    </div>
+  </div>`;
+}
+
+/** Show off: the agent on a stage that turns under the pointer, its layers at different depths. */
+function openFlex(id) {
+  const a = agentBoardData?.agents.find((x) => x.id === id);
+  if (!a || $(".flex")) return;
+  const s = a.stats;
+  const tile = (v, label) => `<div class="ag-s"><b>${v}</b>${esc(label)}</div>`;
+  const el = document.createElement("div");
+  el.className = "flex";
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-modal", "true");
+  el.setAttribute("aria-label", a.name);
+  el.style.cssText = agentVars(a);
+  el.innerHTML = `<div class="fx-room"></div><div class="fx-floor"></div>
+    <div class="fx-rig"><div class="fx-word" style="background-image:url('${esc(a.background)}')"></div><div class="fx-ring"></div>
+      <img class="fx-ghost" alt="" src="${esc(a.portrait)}"><img class="fx-por" alt="" src="${esc(a.portrait)}">
+      ${Array.from({ length: 22 }, (_, i) => `<i class="fx-p" style="left:${(i * 37) % 90 + 5}%;--x:${((i * 53) % 80) - 40}px;--z:${((i * 71) % 300) - 150}px;animation-duration:${3 + (i % 5)}s;animation-delay:-${i % 6}s"></i>`).join("")}
+      <div class="fx-name"><small>${esc([a.role, s ? `${s.games} ${T.agGames}` : null].filter(Boolean).join(" · "))}</small>${esc(a.name)}</div>
+      ${s ? `<div class="fx-stats"><div class="ag-grid">${tile(pct(s.winRate), T.agWin)}${tile(num(s.kd, 2), T.agKd)}${tile(num(s.acs), T.agAcs)}${tile(`${num(s.hs)}%`, T.agHs)}${tile(num(s.adr), T.agAdr)}${tile(s.wins, T.agWins)}</div>
+        ${s.bestMap ? `<div class="ag-row"><span class="overline">${esc(T.agBestMap)}</span><b>${esc(s.bestMap.name)}</b><span class="overline">${pct(s.bestMap.winRate)}</span></div>` : ""}
+        <div class="ag-row"><span class="overline">${esc(fill(T.agForm, { n: s.form.length }))}</span><span class="ag-form">${s.form.map((r) => `<i class="${r}">${r.toUpperCase()}</i>`).join("")}</span></div></div>` : ""}
+    </div>
+    <div class="fx-hint">${esc(T.agDrag)}</div>
+    <button class="x" aria-label="${esc(T.stageClose)}">${ICON.close("i")}</button>`;
+  document.body.append(el);
+  document.documentElement.classList.add("staged");
+  const rig = $(".fx-rig", el);
+  const calm = reduced();
+  let ry = calm ? 0 : -16, rx = 3, drag = null, idle = 0, raf = 0;
+  const set = () => rig.style.setProperty("transform", `rotateY(${ry}deg) rotateX(${rx}deg)`);
+  set();
+  el.addEventListener("pointerdown", (e) => {
+    if (calm || e.target.closest(".x")) return;
+    drag = { x: e.clientX, y: e.clientY, ry, rx };
+    el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    ry = Math.max(-40, Math.min(40, drag.ry + (e.clientX - drag.x) * 0.3));
+    rx = Math.max(-10, Math.min(12, drag.rx - (e.clientY - drag.y) * 0.1));
+    set();
+  });
+  el.addEventListener("pointerup", () => { drag = null; idle = performance.now(); });
+  // At rest the stage sways slowly, as if on a turntable.
+  const loop = (t) => {
+    if (!drag) { ry += (Math.sin(t / 2400) * 22 - ry) * Math.min(1, 0.01 + (t - idle) / 50000); rx += (3 - rx) * 0.03; set(); }
+    raf = requestAnimationFrame(loop);
+  };
+  if (!calm && !document.documentElement.classList.contains("lite")) raf = requestAnimationFrame(loop);
+  const close = () => {
+    cancelAnimationFrame(raf);
+    removeEventListener("keydown", onKey);
+    document.documentElement.classList.remove("staged");
+    el.classList.add("out");
+    setTimeout(() => el.remove(), calm ? 0 : 150);
+  };
+  const onKey = (e) => e.key === "Escape" && close();
+  addEventListener("keydown", onKey);
+  $(".x", el).addEventListener("click", close);
+  $(".x", el).focus();
+}
+
+/** The agent card leans toward the pointer, its layers sliding at different depths. */
+function tiltCard(e) {
+  const card = e.target.closest?.(".ag-card");
+  for (const c of document.querySelectorAll(".ag-card.live")) if (c !== card) c.classList.remove("live"), c.removeAttribute("style-tilt"), c.style.removeProperty("--rx"), c.style.removeProperty("--ry"), c.style.removeProperty("--px"), c.style.removeProperty("--py");
+  if (!card || reduced() || document.documentElement.classList.contains("lite")) return;
+  // Measured on the card's own size around its centre, not its tilted outline: the tilt must not
+  // change the numbers it is worked out from, or the card chases itself.
+  const box = card.getBoundingClientRect();
+  const w = card.offsetWidth, h = card.offsetHeight;
+  const r = { left: box.left + box.width / 2 - w / 2, top: box.top + box.height / 2 - h / 2 };
+  const px = Math.max(-0.5, Math.min(0.5, (e.clientX - r.left) / w - 0.5));
+  const py = Math.max(-0.5, Math.min(0.5, (e.clientY - r.top) / h - 0.5));
+  card.classList.add("live");
+  card.style.setProperty("--ry", `${px * 12}deg`);
+  card.style.setProperty("--rx", `${-py * 10}deg`);
+  card.style.setProperty("--px", String(px * 2));
+  card.style.setProperty("--py", String(py * 2));
+  card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+  card.style.setProperty("--my", `${e.clientY - r.top}px`);
+}
+
 function settingsHtml(s) {
   const seg = (name, value, options) => `<div class="seg" role="radiogroup"><i class="pill" aria-hidden="true"></i>${options.map(([v, label]) => `<button role="radio" data-set="${v}" aria-checked="${value === v}">${roll(label)}</button>`).join("")}</div>`;
   const recap = s.recap;
@@ -553,25 +773,55 @@ async function setting(action) {
   }
 }
 
-// The daily shop resets at 00:00 UTC: a bar that empties toward it.
+// The daily shop resets at 00:00 UTC: a grand countdown. Hours, minutes and seconds in squared cells,
+// each digit rolling in as it changes, and the day as 24 squares, the board's own module: one lit per
+// hour left, the current one draining by the minute. In the last minute the seconds take the warm
+// colour; at zero the reset ritual takes over.
 let resetTimer = 0;
+let spokenAt = "";
+/** Two digits in a cell; a digit that changes rolls in from above (not with reduced motion or in light mode). */
+function setNum(u, value) {
+  const b = $(`.reset .num[data-u="${u}"]`);
+  if (!b) return;
+  if (b.children.length !== 2) b.innerHTML = '<span class="d"></span><span class="d"></span>';
+  const text = two(value);
+  const calm = reduced() || document.documentElement.classList.contains("lite");
+  [...b.children].forEach((d, i) => {
+    if (d.textContent === text[i]) return;
+    const first = d.textContent === "";
+    d.textContent = text[i];
+    if (!first && !calm) d.animate([{ transform: "translateY(-42%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.16, 1, .3, 1)" });
+  });
+}
 function tickReset() {
   clearTimeout(resetTimer);
   const now = Date.now();
   const next = Math.ceil(now / DAY) * DAY;
-  const left = next - now;
+  const left = resetting ? 0 : next - now;
   const h = Math.floor(left / 3_600_000);
   const m = Math.floor((left % 3_600_000) / 60_000);
-  const sec = Math.ceil(left / 1000);
+  const s = Math.floor((left % 60_000) / 1000);
   const el = $(".reset");
   if (!el) return;
-  const final = left <= 60_000;
-  el.classList.toggle("final", final);
+  el.classList.toggle("final", !resetting && left <= 60_000);
   $(".reset .lbl").textContent = resetting ? T.actResetting : T.actReset;
-  $(".reset .time").innerHTML = resetting ? "0<small>s</small>" : final ? `${sec % 60 || 60}<small>s</small>` : h ? `${h}<small>h</small>${two(m)}<small>m</small>` : `${m}<small>m</small>`;
-  el.style.setProperty("--left", (left / DAY).toFixed(4));
-  // A second at a time in the last minute; the reset itself starts the ritual.
-  resetTimer = setTimeout(() => (left <= 1000 && !resetting ? void awaitNewShop() : tickReset()), final ? Math.min(1000, left) : 30_000);
+  setNum("h", h);
+  setNum("m", m);
+  setNum("s", s);
+  // The day: one lit square per whole hour left, then the hour in progress draining by the minute.
+  const hourLeft = (left % 3_600_000) / 3_600_000;
+  [...el.querySelectorAll(".day i")].forEach((sq, i) => {
+    sq.className = i < h ? "lit" : i === h && hourLeft > 0 ? "now" : "";
+    if (i === h) sq.style.setProperty("--fill", hourLeft.toFixed(3));
+  });
+  // Screen readers get one sentence, renewed each minute, instead of digits that change every second.
+  const spoken = `${h}:${m}`;
+  if (spoken !== spokenAt) {
+    spokenAt = spoken;
+    $(".reset .sr").textContent = resetting ? T.actResetting : fill(T.actResetLeft, { h, m });
+  }
+  // On the next whole second; the reset itself starts the ritual.
+  resetTimer = setTimeout(() => (left <= 1000 && !resetting ? void awaitNewShop() : tickReset()), resetting ? 30_000 : Math.max(50, Math.min(1000 - (now % 1000) + 5, left)));
 }
 
 // ---------- the reset ritual ----------
@@ -1333,32 +1583,67 @@ function shell() {
         <img class="logo" src="/logo.png" alt="">
         <h1>daily-drip</h1>
         <div class="count"></div>
-        <label class="field">${ICON.search()}
-          <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="${esc(T.actSearch)}" aria-label="${esc(T.actSearch)}">
-          <button class="clear" aria-label="clear">${ICON.close()}</button><span class="kbd" aria-hidden="true">/</span>
-        </label>
+        <button class="field" data-find aria-haspopup="dialog" aria-label="${esc(T.actSearch)}">${ICON.search()}<span class="ph">${esc(T.actSearch)}</span><span class="kbd" aria-hidden="true">/</span></button>
       </div>
-      <nav class="tabs" aria-label="sections"><i class="pill" aria-hidden="true"></i>${SECTIONS.map((k) => `<button data-section="${k}">${roll(T[`nav${k[0].toUpperCase()}${k.slice(1)}`])}</button>`).join("")}</nav>
-      <div class="results" id="results" hidden></div>
+      <nav class="tabs" aria-label="sections"><i class="pill" aria-hidden="true"></i>${SECTIONS.map((k) => `<button data-section="${k}" title="${esc(T[`nav${k[0].toUpperCase()}${k.slice(1)}`])}">${ICON[k]()}${roll(T[`nav${k[0].toUpperCase()}${k.slice(1)}`])}</button>`).join("")}</nav>
+      <div class="results suggest" id="suggest"></div>
     </section>
-    <section class="margin"><div class="today panel" id="today"></div><div class="reset panel"><span class="lbl"></span><span class="time"></span><div class="bar"><i></i></div></div></section>
-    <section class="board-wrap"><div class="board" id="board"></div><div class="view" id="view" hidden></div></section>`;
+    <section class="margin"><div class="today panel" id="today"></div><div class="reset panel"><span class="lbl"></span><div class="clock" role="timer"><span class="sr"></span>${["h", "m", "s"].map((u) => `<div class="unit" aria-hidden="true"><b class="num" data-u="${u}"></b><small>${esc(T[{ h: "actHours", m: "actMinutes", s: "actSeconds" }[u]])}</small></div>`).join("")}</div><div class="day" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--k:${(i / 23).toFixed(3)}"></i>`).join("")}</div></div></section>
+    <section class="board-wrap"><div class="board" id="board"></div><div class="view" id="view" hidden></div></section>
+    <div class="finder" id="finder" role="dialog" aria-modal="true" aria-label="${esc(T.actSearch)}" hidden>
+      <div class="scrim" data-shut></div>
+      <div class="finder-box panel">
+        <div class="finder-top">
+          <label class="field">${ICON.search()}
+            <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="${esc(T.actSearch)}" aria-label="${esc(T.actSearch)}">
+            <button class="clear" aria-label="clear">${ICON.close()}</button>
+          </label>
+          <div class="count"></div>
+          <button class="shut" data-shut aria-label="${esc(T.stageClose)}">${ICON.close()}</button>
+        </div>
+        <div class="results" id="results"></div>
+      </div>
+    </div>`;
   const input = $("#q");
+  const finder = $("#finder");
+  let opener = null;
+  const finding = () => !finder.hidden;
+  const openFinder = (from) => {
+    if (!finding()) {
+      opener = from ?? document.activeElement;
+      finder.hidden = false;
+      renderResults();
+    }
+    input.focus();
+    input.select();
+  };
+  const shutFinder = () => {
+    if (!finding()) return;
+    finder.hidden = true;
+    opener?.focus?.({ preventScroll: true });
+    opener = null;
+  };
   input.addEventListener("input", () => {
     query = input.value;
     renderResults();
   });
   input.addEventListener("keydown", (e) => {
+    // Esc clears what was typed, then closes the finder.
     if (e.key === "Escape") {
-      input.value = query = "";
-      renderResults();
+      e.stopPropagation();
+      if (input.value) {
+        input.value = query = "";
+        renderResults();
+      } else shutFinder();
     }
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "/" && document.activeElement !== input) {
+    // An open skin (the stage) takes Esc first; the finder under it stays open.
+    if (document.documentElement.classList.contains("staged")) return;
+    if (e.key === "/" && document.activeElement !== input && !e.target.closest?.("input, textarea")) {
       e.preventDefault();
-      input.focus();
-    }
+      openFinder();
+    } else if (e.key === "Escape" && finding()) shutFinder();
   });
   $(".clear").addEventListener("click", () => {
     input.value = query = "";
@@ -1375,16 +1660,22 @@ function shell() {
     }
     const set = e.target.closest("[data-set]");
     if (set) return void setting(set.dataset.set);
+    const pickAgent = e.target.closest("[data-agent]");
+    if (pickAgent) {
+      agentPick = pickAgent.dataset.agent;
+      return renderSection();
+    }
+    const flex = e.target.closest("[data-flex]");
+    if (flex) return void openFlex(flex.dataset.flex);
+    const find = e.target.closest("[data-find]");
+    if (find) return void openFinder(find);
+    if (e.target.closest("[data-shut]")) return void shutFinder();
     const el = e.target.closest("[data-skin],[data-remove],[data-watch],[data-empty],[data-open]");
     if (!el) return;
     if (el.dataset.open && !el.dataset.skin && !el.dataset.remove) return void openStage(el.dataset.open, $("img", el.closest(".tile, .slot") ?? el));
     if (el.dataset.remove) return void change({ remove: el.dataset.remove });
     if (el.dataset.watch) return void change({ add: el.dataset.watch });
-    if ("empty" in el.dataset) {
-      input.focus();
-      input.scrollIntoView({ block: "nearest" });
-      return;
-    }
+    if ("empty" in el.dataset) return void openFinder(el);
     const name = el.dataset.skin;
     const existing = state.entries.find((x) => fold(x) === fold(name));
     void change(existing ? { remove: existing } : { add: name }, el.closest(".tile") ?? el);
@@ -1401,7 +1692,10 @@ function shell() {
     $("#today")?.classList.add("pre-deal");
     setTimeout(ritual, 450);
   }
-  if (matchMedia("(hover: hover)").matches) input.focus();
+  app.addEventListener("pointermove", tiltCard, { passive: true });
+  app.addEventListener("pointerleave", tiltCard);
+  new ResizeObserver(() => fitTabs()).observe($(".tabs"));
+  document.fonts?.ready.then(fitTabs);
 }
 
 /** The added skin's art flies from the tile that was tapped into its new slot. */
@@ -1445,7 +1739,7 @@ async function change(what, from) {
     state = body;
     justAdded = ok && what.add ? what.add : null;
     render();
-    if (ok && what.add) fly(fromImg, what.add);
+    if (ok && what.add && $("#finder")?.hidden !== false) fly(fromImg, what.add);
     if (justAdded) setTimeout(() => (justAdded = null), 900);
     const want = document.querySelector(".stage .want");
     if (want && ok) {

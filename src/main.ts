@@ -122,8 +122,16 @@ try {
 }
 
 // The owner is always in the account registry. The username lookup is best-effort.
+// On a test bot (OWNER_SHOP=off) the owner has no shop of their own: they keep the admin role but
+// link their Riot account like anyone else, so their registry entry is a member's, not the owner's.
+const ownerShop = config.OWNER_SHOP === "on";
 const ownerUser = await client.users.fetch(config.DISCORD_OWNER_ID).catch(() => null);
-if (ensureOwner(state.accounts, { discordUserId: config.DISCORD_OWNER_ID, discordUsername: ownerUser?.username ?? "", puuid: state.puuid })) {
+if (!ownerShop) {
+  if (state.accounts[config.DISCORD_OWNER_ID]?.role === "owner") {
+    delete state.accounts[config.DISCORD_OWNER_ID];
+    await saveState(state);
+  }
+} else if (ensureOwner(state.accounts, { discordUserId: config.DISCORD_OWNER_ID, discordUsername: ownerUser?.username ?? "", puuid: state.puuid })) {
   await saveState(state);
 }
 
@@ -199,10 +207,12 @@ const memberCommands: MemberCommands | undefined = memberDeps
 
 const commandDeps: CommandDeps = {
   ownerId: config.DISCORD_OWNER_ID,
+  ownerShop,
   cookieFile: config.RIOT_COOKIE_FILE,
   currentSnapshot: () => withLinks(state.snapshot, catalog),
   runShop: () =>
     withLock(async () => {
+      if (config.OWNER_SHOP === "off") throw new Error("this bot runs without an owner shop (OWNER_SHOP=off): link a Riot account to test shops");
       const snapshot = await fetchShop(shopDeps);
       await reloadSkinList();
       return snapshot;
@@ -229,7 +239,7 @@ listenForCommands(client, commandDeps);
 
 /** Who someone is to the bot: the owner, a linked member (with their PUUID), or nobody. */
 const standing = (userId: string): Standing => {
-  if (userId === config.DISCORD_OWNER_ID) return { kind: "owner", puuid: state.puuid };
+  if (ownerShop && userId === config.DISCORD_OWNER_ID) return { kind: "owner", puuid: state.puuid };
   const account = state.accounts[userId];
   return account?.role === "member" && account.member ? { kind: "member", puuid: account.puuid } : { kind: "none" };
 };
@@ -248,7 +258,8 @@ const scheduler = createScheduler({
       }
     : undefined,
 });
-scheduler.start();
+// A test bot (OWNER_SHOP=off) has no owner cookie: nothing to run for the owner (spec: Environments).
+if (config.OWNER_SHOP === "on") scheduler.start();
 
 const memberScheduler = memberDeps
   ? createMemberScheduler({
@@ -315,12 +326,16 @@ const web =
         shopFor: (userId) => shopFor(userId, commandDeps),
         snapshotOf: (shop) => liveSnapshot(shop, commandDeps),
         shops: () =>
-          [config.DISCORD_OWNER_ID, ...members(state.accounts).map((a) => a.discordUserId)].flatMap((userId) => {
+          [...(ownerShop ? [config.DISCORD_OWNER_ID] : []), ...members(state.accounts).map((a) => a.discordUserId)].flatMap((userId) => {
             const shop = shopFor(userId, commandDeps);
             const snapshot = shop ? liveSnapshot(shop, commandDeps) : null;
             return snapshot ? [{ userId, name: riotNameOf(userId), snapshot }] : [];
           }),
         matches: () => matchLog.rows(),
+        puuidOf: (userId) => {
+          const s = standing(userId);
+          return s.kind === "none" ? null : s.puuid;
+        },
         settings: {
           get: (userId) => {
             const entry = state.recap.roster[userId];
@@ -553,6 +568,8 @@ function startRecaps() {
 }
 
 log.info("running; press Ctrl+C to stop", {
+  version: config.DEPLOY_SHA?.slice(0, 7) ?? "local",
+  ownerShop: config.OWNER_SHOP,
   linking: memberDeps ? "on" : "off (no TOKEN_KEY)",
   web: web ? `on (port ${config.WEB_PORT})` : "off",
   members: members(state.accounts).length,

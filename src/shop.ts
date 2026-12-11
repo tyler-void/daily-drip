@@ -16,7 +16,7 @@ import type { Http } from "./http.ts";
 import { type OfferLinks, offerLinks } from "./links.ts";
 import { log } from "./log.ts";
 import { type AuthDeps, authenticate, type Session, UnexpectedResponseError } from "./riot/auth.ts";
-import { BadClaimsError, fetchOfferPrices, fetchOwnedSkins, fetchStorefront, type Storefront } from "./riot/store.ts";
+import { BadClaimsError, fetchOfferPrices, fetchOwnedAgents, fetchOwnedSkins, fetchStorefront, type Storefront } from "./riot/store.ts";
 import { noAlerts } from "./state.ts";
 
 export interface ShopOffer {
@@ -50,6 +50,8 @@ export interface ShopSnapshot {
   night?: NightOffers | null;
   /** Owned skins by name, read on the same run (owned items); absent when that call failed. */
   owned?: string[];
+  /** Owned agents' UUIDs (lowercase), read on the same run; absent when that call failed. */
+  agents?: string[];
 }
 
 export interface ShopDeps extends AuthDeps {
@@ -86,6 +88,7 @@ export function buildSnapshot(
   fallbackPrices: Record<string, number> | null,
   now = Date.now(),
   ownedLevels: string[] | null = null,
+  ownedAgents: string[] | null = null,
 ): ShopSnapshot {
   const expiresAtMs = now + storefront.remainingSeconds * 1000;
   const offer = (levelUuid: string, vp: number | null): ShopOffer => {
@@ -120,6 +123,7 @@ export function buildSnapshot(
     hash: snapshotHash(storefront.offers, expiresAtMs),
     night,
     ...(owned ? { owned } : {}),
+    ...(ownedAgents ? { agents: [...ownedAgents].sort() } : {}),
   };
 }
 
@@ -277,7 +281,11 @@ export async function fetchSnapshot(source: ShopSource): Promise<ShopSnapshot> {
     log.warn("owned skins failed; the shop goes on without them", { error: err });
     return null;
   });
-  return buildSnapshot(storefront, catalog, fallbackPrices, Date.now(), owned);
+  const agents = await fetchOwnedAgents(http, session, gameVersion.riotClientVersion).catch((err: unknown) => {
+    log.warn("owned agents failed; the shop goes on without them", { error: err });
+    return null;
+  });
+  return buildSnapshot(storefront, catalog, fallbackPrices, Date.now(), owned, agents);
 }
 
 /** E7, only when E6 lacks a price; cached in the catalog for this game version. */

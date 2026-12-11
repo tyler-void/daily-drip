@@ -70,6 +70,8 @@ export interface MemberCommands {
 
 export interface CommandDeps {
   ownerId: string;
+  /** False on a test bot (OWNER_SHOP=off): the owner has no shop of their own and links like a member. */
+  ownerShop?: boolean;
   cookieFile: string;
   // The owner's account:
   currentSnapshot(): ShopSnapshot | null;
@@ -92,7 +94,7 @@ export interface CommandDeps {
 
 /** The owner's account, a linked member's, or null for anyone else. */
 export function shopFor(userId: string, deps: CommandDeps): UserShop | null {
-  if (userId === deps.ownerId) return deps;
+  if (userId === deps.ownerId && deps.ownerShop !== false) return deps;
   return deps.members?.shopFor(userId) ?? null;
 }
 

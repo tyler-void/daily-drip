@@ -6,14 +6,21 @@
 #   config/           next to this file, mode 700: riot-cookie (mode 600, one line)
 #
 # Both are gitignored. The container runs as uid 1000, so that user must own config/.
+#
+# One file, two environments (spec: Environments). Prod's .env sets none of the names below and keeps
+# them as they are. The test bot's folder sets, in its .env:
+#   COMPOSE_PROJECT_NAME=daily-drip-dev   (its own project, so its own data volume)
+#   CONTAINER_NAME=daily-drip-dev         (the tunnel reaches it at http://daily-drip-dev:8080)
+#   IMAGE_TAG=dev                         (its own image: building one never replaces the other's)
+#   OWNER_SHOP=off                        (no owner cookie: never share prod's)
 
 name: daily-drip
 
 services:
   daily-drip:
     build: .
-    image: daily-drip:local
-    container_name: daily-drip
+    image: daily-drip:${IMAGE_TAG:-local}
+    container_name: ${CONTAINER_NAME:-daily-drip}
     restart: unless-stopped
     # Room for slash commands still being answered to finish on a redeploy (the bot waits up to 25 s).
     stop_grace_period: 40s
@@ -23,6 +30,8 @@ services:
       DISCORD_CHANNEL_ID: ${DISCORD_CHANNEL_ID:?set DISCORD_CHANNEL_ID in .env}
       DISCORD_OWNER_ID: ${DISCORD_OWNER_ID:?set DISCORD_OWNER_ID in .env}
       RIOT_COOKIE_FILE: /app/config/riot-cookie
+      OWNER_SHOP: ${OWNER_SHOP:-on}
+      DEPLOY_SHA: ${DEPLOY_SHA:-}
       RIOT_SHARD: ${RIOT_SHARD:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       HEALTHCHECK_URL: ${HEALTHCHECK_URL:-}

@@ -30,3 +30,11 @@ test("Discord IDs must be snowflakes and the shard lowercase letters", () => {
   expect(() => loadConfig({ ...discord, RIOT_SHARD: "AP" })).toThrow(/RIOT_SHARD/);
   expect(loadConfig({ ...discord, RIOT_SHARD: "ap" }).RIOT_SHARD).toBe("ap");
 });
+
+test("the owner shop is on unless a test bot turns it off; the deployed commit is a hash", () => {
+  expect(loadConfig(discord).OWNER_SHOP).toBe("on");
+  expect(loadConfig({ ...discord, OWNER_SHOP: "off" }).OWNER_SHOP).toBe("off");
+  expect(() => loadConfig({ ...discord, OWNER_SHOP: "no" })).toThrow(/OWNER_SHOP/);
+  expect(loadConfig({ ...discord, DEPLOY_SHA: "544e1c3" }).DEPLOY_SHA).toBe("544e1c3");
+  expect(() => loadConfig({ ...discord, DEPLOY_SHA: "main; rm -rf" })).toThrow(/DEPLOY_SHA/);
+});

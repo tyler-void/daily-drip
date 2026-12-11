@@ -7,6 +7,7 @@ colors:
   halo-2: "#f5c2e7"
   halo-3: "#cba6f7"
   spark: "#94e2d5"
+  gold: "#f9e2af"
   danger: "#f38ba8"
   ground: "#1e1e2e"
   ground-sunken: "#181825"
@@ -77,6 +78,11 @@ typography:
     fontSize: "13px"
     fontWeight: 600
     lineHeight: "16px"
+  input-phone:
+    fontFamily: "Geist, sans-serif"
+    fontSize: "16px"
+    fontWeight: 500
+    lineHeight: "24px"
   ui-compact:
     fontFamily: "Geist, sans-serif"
     fontSize: "12px"
@@ -214,11 +220,13 @@ Catppuccin Mocha neutrals as the room, the Enhalation halo trio as the only hous
 - **Mauve Accent** (`accent`, same value as `halo-3`): marks what is yours or chosen: the 2px inset rim and filled heart of a wishlisted tile, the "watch this name" link, the search field's focus rim, the 4px focus ring, text selection, the fact bars in statistics, and the hover colour of an empty slot's plus.
 
 ### Secondary
-- **Warm Core Peach** (`halo-1`) and **Halo Pink** (`halo-2`): together they are the warm core. As a 115deg gradient (peach, pink at 50-55%, back to peach, 220% wide) with grain on top they fill today's hits and the stage's wishlist button; as a 90deg gradient they fill the reset countdown bar and set-progress bars. Peach alone marks the reset's final minute, the caret, the sound toggle when on, and discount numbers in the night market.
+- **Warm Core Peach** (`halo-1`) and **Halo Pink** (`halo-2`): together they are the warm core. As a 115deg gradient (peach, pink at 50-55%, back to peach, 220% wide) with grain on top they fill today's hits and the stage's wishlist button; as a 90deg gradient they fill set-progress bars, and mixed square by square (peach first, pink last) they light the countdown's hours. Peach alone marks the countdown's seconds in the final minute, the caret, the sound toggle when on, and discount numbers in the night market.
 
 ### Tertiary
 - **Spark Teal** (`spark`): one job, the "owned" flag (text, 10% fill, 40% rim). It is also the Halo's small fifth light.
 - **Danger Rose** (`danger`): the full board count, the remove-slot hover, the toast's error text, settings warnings and the danger button.
+
+- **Gold** (#f9e2af): only the agent card's match badge (top of its gradient) and the role line on the show-off stage; never text on the page.
 
 ### Neutral
 - **Ground** (`ground`): panels, board slots, small solid controls (stage close, play, player chips).
@@ -246,13 +254,13 @@ Catppuccin Mocha neutrals as the room, the Enhalation halo trio as the only hous
 **Character:** A loud, tightly tracked grotesque for names and the numbers people check (board count, reset countdown, collection fractions), set against a calm, neutral text face; the mono carries every small label, so data reads like a readout.
 
 ### Hierarchy
-- **Display** (800, clamp 40-80px, 0.9, -0.035em): the page title; the reset countdown uses the same voice at clamp 48-88px. 34px on phones.
+- **Display** (800, clamp 40-80px, 0.9, -0.035em): the page title; the countdown's digits use the same voice at clamp 52-112px (30px on short screens). 34px on phones.
 - **Display Stage** (800, clamp 48-96px, 0.92, -0.04em): a skin's name on its stage, two lines reserved so the controls below never move; clamp 36-56px on a phone sheet.
 - **Headline** (800, clamp 34-64px, 0.95, -0.035em): section headings, with a soft dark text shadow for legibility over the Halo; 30px on phones.
 - **Title** (800, 23px, 1.1, -0.015em): skin-line names in results and collection sets; today's shop heading at clamp 24-34px; the 2x2 slot's name at clamp 22-36px.
 - **Body** (400, 14px/24px, tabular numerals everywhere): running text and notes.
 - **Body Strong** (600, 14px/18px): skin names on tiles, buttons, settings labels; board slot names at clamp 13-17px, one line with an ellipsis (a cell under 150px wraps the name at 13px instead).
-- **Input** (500, 18px/24px): the search field.
+- **Input** (500, 18px/24px): the search field; **Input Phone** (16px) on phones, the size that keeps iOS from zooming in on focus.
 - **Label** (Geist Mono 600, 11px/16px, 0.06-0.1em): headers, slot numbers, overlines and flags; uppercase with 0.08-0.1em for overlines, rarity chips and flags, sentence case with 0.06em for headers and countdown labels.
 - **Count** (Geist Mono 600, 14px, 0.06em): the n/25 counter's caption and fractions beside a Bricolage numeral.
 - **UI** (Geist 600, 13px/16px): tabs, the pager's next button and the watch action; **UI Compact** (12px) for the tabs on phones; a small board cell's wrapped name.
@@ -327,6 +335,15 @@ Quiet, solid controls; the only loud one is the lamp.
 - **Tabs:** a full-width rimmed strip, items divided by 1px rims, Geist 600 13px in ink-muted (12px on phones). The current tab is inverted (ink fill, ground-deep text). Hover is one surface pill that glides between items in 180ms; segments and player chips share the pill.
 
 - **Pager:** where a list turns pages, a rimmed strip in the section's header: previous (chevron), the page count in Geist Mono, and a next button that names what the next page starts with (a friend, a skin line), in Geist 600 13px. The wheel over the list and PageUp/PageDown turn pages too. Hidden when everything fits.
+
+- **Tabs:** each tab is an icon over its label (Geist 600, 13px; 12px on phones); when any label would not fit, all tabs show only their icons and keep the label as the name and tooltip. A section slides in from the console's side when its tab is chosen (a soft wipe, 560ms on the out-expo curve; a fade with reduced motion).
+- **Finder:** search opens over the page as a rimmed panel on a dark scrim (full screen on a phone): the field, the n/25 count and a close button on top, the results below, turning pages in one-screen mode and scrolling in the phone sheet. The console's search is a full-width button that opens it; "/" and an empty slot's "+" open it too. Esc clears what was typed, then closes it.
+
+### Countdown (signature)
+The reset as a grand countdown, a timer people watch: hours, minutes and seconds in three squared cells (ground-deep, 1px rim), Bricolage digits at fixed width so nothing shifts, a mono label under each (beside it on short screens). A digit that changes rolls in from above (420ms, out-expo; none with reduced motion or in light mode), and the seconds tick live. Under the cells, the day as 24 squares, the board's own module: one lit per hour left, the hour in progress draining by the minute. In the last minute the seconds turn peach and the last square beats once a second; at zero the reset ritual takes over. Screen readers hear one sentence a minute instead of the ticking digits.
+
+### Agent Card (signature)
+The #1 agent as a squared card built from valorant-api's layers: the agent's gradient, its word art at 32% opacity, the full portrait standing on the bottom edge, a rarity-style hexagon badge with the match count, and the name in Bricolage uppercase over a dark fade. It leans toward the pointer (up to 12deg), its layers sliding at different depths with a pointer light and a foil sheen; reduced motion keeps it flat. Clicking it opens the show-off stage: the agent on a turning rig over a grid floor with rising sparks, its numbers floating beside it. Beside the card: the numbers as Bricolage figures in rimmed cells (wins and K/D at or above even turn teal), the best map and the last results as small win/loss squares, then the roster of owned agents as square portraits that turns pages.
 
 ### Board Slot (signature)
 A square cell of the 25-slot bento: mono slot number top left, the picture centred and contained, the name below. A hit burns in the skin-tinted warm core at 2x2; a watched name is set as large type (Bricolage clamp 28-56px) with up to three matching pictures in a strip. Empty slots show a large muted numeral and a plus that turns mauve and rotates 90deg on hover; clicking one starts a search. Adding a skin flies its picture from the result into its slot and draws the heart.

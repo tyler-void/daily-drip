@@ -50,6 +50,12 @@ const catalog = (): Catalog => ({ schema: CATALOG_SCHEMA, gameVersion: GAME_VERS
 describe("buildSnapshot", () => {
   const now = MIDNIGHT - 3_600_000;
 
+  test("keeps owned agents when read, sorted; leaves them out when not", () => {
+    const storefront = { offers: [LEVEL_VANDAL], remainingSeconds: 3600, prices: {} };
+    expect(buildSnapshot(storefront, catalog(), null, now, null, ["b", "a"]).agents).toEqual(["a", "b"]);
+    expect(buildSnapshot(storefront, catalog(), null, now).agents).toBeUndefined();
+  });
+
   test("maps offers to names, icons, prices and tiers", () => {
     const storefront = { offers: [LEVEL_VANDAL, LEVEL_JUDGE], remainingSeconds: 3600, prices: { [LEVEL_VANDAL]: 2175, [LEVEL_JUDGE]: 1775 } };
     const snapshot = buildSnapshot(storefront, catalog(), null, now);

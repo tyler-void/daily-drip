@@ -14,6 +14,7 @@ import type { Catalog } from "./catalog.ts";
 import type { UserShop } from "./commands.ts";
 import type { MatchRow } from "./matchLog.ts";
 import type { ShopSnapshot } from "./shop.ts";
+import { agentBoard } from "./agents.ts";
 import { log } from "./log.ts";
 import { S, type Strings } from "./strings.ts";
 import { addEntry, MAX_ENTRIES, removeEntry } from "./wishlist.ts";
@@ -35,6 +36,8 @@ export interface WebDeps {
   shops: () => { userId: string; name: string | null; snapshot: ShopSnapshot }[];
   /** The match log, for the stats page. */
   matches: () => Promise<MatchRow[]>;
+  /** This Discord user's Riot PUUID, for their own numbers on the agents page. */
+  puuidOf?: (userId: string) => string | null;
   /** Recap settings: this person's state, and the panel's actions by name. */
   settings: {
     get: (userId: string) => { recap: { enabled: boolean; trigger: string; tier: string } | null; recapsOn: boolean; dead: boolean };
@@ -78,12 +81,12 @@ const FONT_FILE = /^\/fonts\/(BricolageGrotesque-ExtraBold|Geist-Regular|Geist-M
 /** The page's words, from the strings table (so the lines file can translate them). */
 const PAGE_STRINGS = [
   "actTitle", "actSearch", "actNoMatch", "actWatch", "actWatchCount", "actFull", "actLoading", "actOutside", "actExpired",
-  "actFailed", "actResults", "actMoreResults", "actToday", "actNoToday", "actReset", "actSuggest", "actRarest", "actRemove", "wishInShop", "actAdded",
+  "actFailed", "actResults", "actMoreResults", "actToday", "actNoToday", "actReset", "actHours", "actMinutes", "actSeconds", "actResetLeft", "actSuggest", "actRarest", "actRemove", "wishInShop", "actAdded",
   "actRemoved", "actNotLinked", "actRecapsOff",
   "actResetting",
   "stagePlay", "stageSize", "stageSound", "stageMute",
   "stageAdd", "stageOn", "stageInShops", "stageYou", "stageOwned", "stageLevels", "stageLevel", "stageBase", "stageNoVideo", "stageClose", "pagePrev", "pageNext",
-  "navWishlist", "navCollection", "navShops", "navStats", "navSettings", "colTitle", "colOwned", "colNone", "colOwnedMark", "shopsTitle", "shopsNone", "shopsYou", "nightTitle", "nightLeft", "statsTitle", "statsNone", "statsEveryone", "statsMatches", "statsWin", "statsAcs", "statsKd", "statsHs", "statsAcsChart", "statsAgents", "statsMaps", "setTitle", "setRecaps", "setRecapsHint", "setOn", "setOff", "setTrigger", "setPresence", "setPoll", "setLeave", "setNotOnRoster", "setJoin", "setDead", "setLinked",
+  "navWishlist", "navCollection", "navShops", "navStats", "navAgents", "navSettings", "agTitle", "agTop", "agOwned", "agOwnedGuess", "agGames", "agWin", "agKd", "agAcs", "agHs", "agAdr", "agKills", "agAssists", "agWins", "agBestMap", "agForm", "agNoGames", "agFlex", "agDrag", "colTitle", "colOwned", "colNone", "colOwnedMark", "shopsTitle", "shopsNone", "shopsYou", "nightTitle", "nightLeft", "statsTitle", "statsNone", "statsEveryone", "statsMatches", "statsWin", "statsAcs", "statsKd", "statsHs", "statsAcsChart", "statsAgents", "statsMaps", "setTitle", "setRecaps", "setRecapsHint", "setOn", "setOff", "setTrigger", "setPresence", "setPoll", "setLeave", "setNotOnRoster", "setJoin", "setDead", "setLinked",
 ] as const satisfies readonly (keyof Strings)[];
 
 /** No scripts or connections but our own; pictures from valorant-api; never framed. */
@@ -262,6 +265,9 @@ export function createWeb(deps: WebDeps): Web {
           return json(deps.shops().map((s) => ({ name: s.name?.split("#")[0] ?? null, self: s.userId === userId, expiresAt: s.snapshot.expiresAt, offers: s.snapshot.offers.map(slim) })));
         }
         if (path === "/api/stats" && req.method === "GET") return json(await deps.matches());
+        if (path === "/api/agents" && req.method === "GET") {
+          return json(agentBoard(deps.catalog()?.names, deps.snapshotOf(shop)?.agents, await deps.matches(), deps.puuidOf?.(userId) ?? null));
+        }
         if (path === "/api/settings" && req.method === "GET") return json(deps.settings.get(userId));
         if (path === "/api/settings" && req.method === "POST") {
           const body = (await req.json().catch(() => null)) as { action?: unknown } | null;
