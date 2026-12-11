@@ -142,7 +142,11 @@ html.lit-strong .stage .scrim::after { opacity: .55; }
   .today .thead { padding: 14px 18px 10px; }
   .today .offers { padding: 0 18px 18px; }
   .reset { padding: 12px 18px 14px; gap: 8px; }
-  .reset .time { font-size: 40px; }
+  /* Each label beside its number instead of under it: the countdown gives its height to today's shop. */
+  .reset .clock .unit { padding: 6px 10px; gap: 6px; grid-template-columns: auto 1fr; align-items: baseline; }
+  .reset .clock .num { font-size: 30px; }
+  .reset .clock small { letter-spacing: .06em; }
+  .day { gap: 2px; }
 }
 @media (min-width: 2400px) and (min-height: 600px) {
   .page { grid-template-rows: minmax(0, 1fr); }
@@ -173,12 +177,21 @@ h1 { margin: 0; font: 800 clamp(40px, 3.4vw, 80px)/.9 "Bricolage Grotesque", Gei
 .count { justify-self: end; text-align: right; font: 600 14px/1 "Geist Mono", monospace; letter-spacing: .06em; color: var(--ink-muted); }
 .count b { display: block; font: 800 clamp(28px, 2vw, 44px)/1 "Bricolage Grotesque", sans-serif; letter-spacing: -.02em; color: var(--ink); margin-bottom: 6px; }
 .count.full b { color: var(--danger); }
-.reset { padding: 20px 22px 22px; display: grid; gap: 12px; }
+/* The countdown: hours, minutes and seconds in squared cells, and the day as 24 squares. */
+.reset { padding: 20px 22px 22px; display: grid; gap: 14px; }
 .reset .lbl { font: 600 11px/16px "Geist Mono", monospace; letter-spacing: .06em; color: var(--ink-muted); }
-.reset .time { font: 800 clamp(48px, 3.6vw, 88px)/.9 "Bricolage Grotesque", sans-serif; letter-spacing: -.035em; }
-.reset .time small { font-size: .42em; letter-spacing: 0; margin: 0 .3em 0 .06em; color: var(--ink-muted); }
-.reset .bar { height: 8px; background: var(--ground-deep); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
-.reset .bar i { display: block; height: 100%; transform-origin: left center; transform: scaleX(var(--left, .5)); background: linear-gradient(90deg, var(--halo-1), var(--halo-2)); transition: transform 1s linear; }
+.reset .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.clock { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.clock .unit { display: grid; gap: 8px; padding: 14px 16px 12px; background: var(--ground-deep); box-shadow: inset 0 0 0 1px var(--line); }
+.clock .num { display: flex; overflow: hidden; font: 800 clamp(52px, 4.2vw, 112px)/.9 "Bricolage Grotesque", sans-serif; letter-spacing: -.02em; color: var(--ink); }
+/* Each digit has its own fixed width, so the cells never shift as the numbers change. */
+.clock .d { display: inline-block; width: .6em; text-align: center; }
+.clock small { font: 600 11px/16px "Geist Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); }
+.day { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; }
+.day i { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--ground-deep); box-shadow: inset 0 0 0 1px var(--line); }
+/* An hour left is lit: the halo's two colours across the strip, peach first, pink last. */
+.day i.lit, .day i.now::after { background: color-mix(in oklab, var(--halo-1) calc((1 - var(--k)) * 100%), var(--halo-2)); box-shadow: none; }
+.day i.now::after { content: ""; position: absolute; inset: 0; transform-origin: left center; transform: scaleX(var(--fill, 0)); transition: transform 1s linear; }
 .field { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; height: 58px; padding: 0 8px 0 18px; border-radius: var(--r); background: var(--ground-deep); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink-muted); transition: box-shadow var(--dur-hover) var(--ease-out-expo); }
 .field:focus-within { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px #cba6f733; color: var(--ink); }
 .field input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--ink); font: 500 18px/24px Geist, sans-serif; caret-color: var(--halo-1); }
@@ -595,8 +608,12 @@ html.lite .slot.hit, html.lite .tile.hit { translate: none; }
 .at-rest, .slot:hover .art img.at-rest { transform: none !important; transition: none !important; }
 
 /* The reset ritual: the last minute, the wait, the ignition. */
-.reset.final .time { color: var(--halo-1); }
-.reset.final .bar i { background: var(--halo-1); }
+/* The last minute: the seconds take the warm colour and the last square beats with them. */
+.reset.final .num[data-u="s"] { color: var(--halo-1); }
+.reset.final .day i.now::after { transform: none; }
+.reset.final .day i.now { animation: beat 1s steps(2, jump-none) infinite; }
+@keyframes beat { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .reset.final .day i.now { animation: none; } }
 #today.pre-deal .tile { opacity: 0; animation: none; }
 #today.dim .tile { opacity: .28; filter: grayscale(1); transition: opacity var(--dur-slide) var(--ease-out-expo), filter var(--dur-slide) var(--ease-out-expo); }
 .ignite { animation: ignite 900ms var(--ease-out-expo); }

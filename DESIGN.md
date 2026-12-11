@@ -220,7 +220,7 @@ Catppuccin Mocha neutrals as the room, the Enhalation halo trio as the only hous
 - **Mauve Accent** (`accent`, same value as `halo-3`): marks what is yours or chosen: the 2px inset rim and filled heart of a wishlisted tile, the "watch this name" link, the search field's focus rim, the 4px focus ring, text selection, the fact bars in statistics, and the hover colour of an empty slot's plus.
 
 ### Secondary
-- **Warm Core Peach** (`halo-1`) and **Halo Pink** (`halo-2`): together they are the warm core. As a 115deg gradient (peach, pink at 50-55%, back to peach, 220% wide) with grain on top they fill today's hits and the stage's wishlist button; as a 90deg gradient they fill the reset countdown bar and set-progress bars. Peach alone marks the reset's final minute, the caret, the sound toggle when on, and discount numbers in the night market.
+- **Warm Core Peach** (`halo-1`) and **Halo Pink** (`halo-2`): together they are the warm core. As a 115deg gradient (peach, pink at 50-55%, back to peach, 220% wide) with grain on top they fill today's hits and the stage's wishlist button; as a 90deg gradient they fill set-progress bars, and mixed square by square (peach first, pink last) they light the countdown's hours. Peach alone marks the countdown's seconds in the final minute, the caret, the sound toggle when on, and discount numbers in the night market.
 
 ### Tertiary
 - **Spark Teal** (`spark`): one job, the "owned" flag (text, 10% fill, 40% rim). It is also the Halo's small fifth light.
@@ -254,7 +254,7 @@ Catppuccin Mocha neutrals as the room, the Enhalation halo trio as the only hous
 **Character:** A loud, tightly tracked grotesque for names and the numbers people check (board count, reset countdown, collection fractions), set against a calm, neutral text face; the mono carries every small label, so data reads like a readout.
 
 ### Hierarchy
-- **Display** (800, clamp 40-80px, 0.9, -0.035em): the page title; the reset countdown uses the same voice at clamp 48-88px. 34px on phones.
+- **Display** (800, clamp 40-80px, 0.9, -0.035em): the page title; the countdown's digits use the same voice at clamp 52-112px (30px on short screens). 34px on phones.
 - **Display Stage** (800, clamp 48-96px, 0.92, -0.04em): a skin's name on its stage, two lines reserved so the controls below never move; clamp 36-56px on a phone sheet.
 - **Headline** (800, clamp 34-64px, 0.95, -0.035em): section headings, with a soft dark text shadow for legibility over the Halo; 30px on phones.
 - **Title** (800, 23px, 1.1, -0.015em): skin-line names in results and collection sets; today's shop heading at clamp 24-34px; the 2x2 slot's name at clamp 22-36px.
@@ -338,6 +338,9 @@ Quiet, solid controls; the only loud one is the lamp.
 
 - **Tabs:** each tab is an icon over its label (Geist 600, 13px; 12px on phones); when any label would not fit, all tabs show only their icons and keep the label as the name and tooltip. A section slides in from the console's side when its tab is chosen (a soft wipe, 560ms on the out-expo curve; a fade with reduced motion).
 - **Finder:** search opens over the page as a rimmed panel on a dark scrim (full screen on a phone): the field, the n/25 count and a close button on top, the results below, turning pages in one-screen mode and scrolling in the phone sheet. The console's search is a full-width button that opens it; "/" and an empty slot's "+" open it too. Esc clears what was typed, then closes it.
+
+### Countdown (signature)
+The reset as a grand countdown, a timer people watch: hours, minutes and seconds in three squared cells (ground-deep, 1px rim), Bricolage digits at fixed width so nothing shifts, a mono label under each (beside it on short screens). A digit that changes rolls in from above (420ms, out-expo; none with reduced motion or in light mode), and the seconds tick live. Under the cells, the day as 24 squares, the board's own module: one lit per hour left, the hour in progress draining by the minute. In the last minute the seconds turn peach and the last square beats once a second; at zero the reset ritual takes over. Screen readers hear one sentence a minute instead of the ticking digits.
 
 ### Agent Card (signature)
 The #1 agent as a squared card built from valorant-api's layers: the agent's gradient, its word art at 32% opacity, the full portrait standing on the bottom edge, a rarity-style hexagon badge with the match count, and the name in Bricolage uppercase over a dark fade. It leans toward the pointer (up to 12deg), its layers sliding at different depths with a pointer light and a foil sheen; reduced motion keeps it flat. Clicking it opens the show-off stage: the agent on a turning rig over a grid floor with rising sparks, its numbers floating beside it. Beside the card: the numbers as Bricolage figures in rimmed cells (wins and K/D at or above even turn teal), the best map and the last results as small win/loss squares, then the roster of owned agents as square portraits that turns pages.

@@ -81,7 +81,7 @@ const FONT_FILE = /^\/fonts\/(BricolageGrotesque-ExtraBold|Geist-Regular|Geist-M
 /** The page's words, from the strings table (so the lines file can translate them). */
 const PAGE_STRINGS = [
   "actTitle", "actSearch", "actNoMatch", "actWatch", "actWatchCount", "actFull", "actLoading", "actOutside", "actExpired",
-  "actFailed", "actResults", "actMoreResults", "actToday", "actNoToday", "actReset", "actSuggest", "actRarest", "actRemove", "wishInShop", "actAdded",
+  "actFailed", "actResults", "actMoreResults", "actToday", "actNoToday", "actReset", "actHours", "actMinutes", "actSeconds", "actResetLeft", "actSuggest", "actRarest", "actRemove", "wishInShop", "actAdded",
   "actRemoved", "actNotLinked", "actRecapsOff",
   "actResetting",
   "stagePlay", "stageSize", "stageSound", "stageMute",

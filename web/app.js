@@ -773,25 +773,55 @@ async function setting(action) {
   }
 }
 
-// The daily shop resets at 00:00 UTC: a bar that empties toward it.
+// The daily shop resets at 00:00 UTC: a grand countdown. Hours, minutes and seconds in squared cells,
+// each digit rolling in as it changes, and the day as 24 squares, the board's own module: one lit per
+// hour left, the current one draining by the minute. In the last minute the seconds take the warm
+// colour; at zero the reset ritual takes over.
 let resetTimer = 0;
+let spokenAt = "";
+/** Two digits in a cell; a digit that changes rolls in from above (not with reduced motion or in light mode). */
+function setNum(u, value) {
+  const b = $(`.reset .num[data-u="${u}"]`);
+  if (!b) return;
+  if (b.children.length !== 2) b.innerHTML = '<span class="d"></span><span class="d"></span>';
+  const text = two(value);
+  const calm = reduced() || document.documentElement.classList.contains("lite");
+  [...b.children].forEach((d, i) => {
+    if (d.textContent === text[i]) return;
+    const first = d.textContent === "";
+    d.textContent = text[i];
+    if (!first && !calm) d.animate([{ transform: "translateY(-42%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.16, 1, .3, 1)" });
+  });
+}
 function tickReset() {
   clearTimeout(resetTimer);
   const now = Date.now();
   const next = Math.ceil(now / DAY) * DAY;
-  const left = next - now;
+  const left = resetting ? 0 : next - now;
   const h = Math.floor(left / 3_600_000);
   const m = Math.floor((left % 3_600_000) / 60_000);
-  const sec = Math.ceil(left / 1000);
+  const s = Math.floor((left % 60_000) / 1000);
   const el = $(".reset");
   if (!el) return;
-  const final = left <= 60_000;
-  el.classList.toggle("final", final);
+  el.classList.toggle("final", !resetting && left <= 60_000);
   $(".reset .lbl").textContent = resetting ? T.actResetting : T.actReset;
-  $(".reset .time").innerHTML = resetting ? "0<small>s</small>" : final ? `${sec % 60 || 60}<small>s</small>` : h ? `${h}<small>h</small>${two(m)}<small>m</small>` : `${m}<small>m</small>`;
-  el.style.setProperty("--left", (left / DAY).toFixed(4));
-  // A second at a time in the last minute; the reset itself starts the ritual.
-  resetTimer = setTimeout(() => (left <= 1000 && !resetting ? void awaitNewShop() : tickReset()), final ? Math.min(1000, left) : 30_000);
+  setNum("h", h);
+  setNum("m", m);
+  setNum("s", s);
+  // The day: one lit square per whole hour left, then the hour in progress draining by the minute.
+  const hourLeft = (left % 3_600_000) / 3_600_000;
+  [...el.querySelectorAll(".day i")].forEach((sq, i) => {
+    sq.className = i < h ? "lit" : i === h && hourLeft > 0 ? "now" : "";
+    if (i === h) sq.style.setProperty("--fill", hourLeft.toFixed(3));
+  });
+  // Screen readers get one sentence, renewed each minute, instead of digits that change every second.
+  const spoken = `${h}:${m}`;
+  if (spoken !== spokenAt) {
+    spokenAt = spoken;
+    $(".reset .sr").textContent = resetting ? T.actResetting : fill(T.actResetLeft, { h, m });
+  }
+  // On the next whole second; the reset itself starts the ritual.
+  resetTimer = setTimeout(() => (left <= 1000 && !resetting ? void awaitNewShop() : tickReset()), resetting ? 30_000 : Math.max(50, Math.min(1000 - (now % 1000) + 5, left)));
 }
 
 // ---------- the reset ritual ----------
@@ -1558,7 +1588,7 @@ function shell() {
       <nav class="tabs" aria-label="sections"><i class="pill" aria-hidden="true"></i>${SECTIONS.map((k) => `<button data-section="${k}" title="${esc(T[`nav${k[0].toUpperCase()}${k.slice(1)}`])}">${ICON[k]()}${roll(T[`nav${k[0].toUpperCase()}${k.slice(1)}`])}</button>`).join("")}</nav>
       <div class="results suggest" id="suggest"></div>
     </section>
-    <section class="margin"><div class="today panel" id="today"></div><div class="reset panel"><span class="lbl"></span><span class="time"></span><div class="bar"><i></i></div></div></section>
+    <section class="margin"><div class="today panel" id="today"></div><div class="reset panel"><span class="lbl"></span><div class="clock" role="timer"><span class="sr"></span>${["h", "m", "s"].map((u) => `<div class="unit" aria-hidden="true"><b class="num" data-u="${u}"></b><small>${esc(T[{ h: "actHours", m: "actMinutes", s: "actSeconds" }[u]])}</small></div>`).join("")}</div><div class="day" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--k:${(i / 23).toFixed(3)}"></i>`).join("")}</div></div></section>
     <section class="board-wrap"><div class="board" id="board"></div><div class="view" id="view" hidden></div></section>
     <div class="finder" id="finder" role="dialog" aria-modal="true" aria-label="${esc(T.actSearch)}" hidden>
       <div class="scrim" data-shut></div>
