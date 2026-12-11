@@ -1229,10 +1229,12 @@ function tickReset() {
   day?.style.setProperty("--whole", String(h));
   day?.style.setProperty("--hours", (h + hourLeft).toFixed(4));
   day?.classList.toggle("spent", left <= 0);
-  [...el.querySelectorAll(".day > i")].forEach((sq, i) => {
-    sq.className = i < h ? "lit" : i === h && hourLeft > 0 ? "now" : "";
-    if (i === h) sq.style.setProperty("--fill", hourLeft.toFixed(3));
-  });
+  // (While Flick is being played the squares are its board, so they are left alone.)
+  if (!flick)
+    [...el.querySelectorAll(".day > i")].forEach((sq, i) => {
+      sq.className = i < h ? "lit" : i === h && hourLeft > 0 ? "now" : "";
+      if (i === h) sq.style.setProperty("--fill", hourLeft.toFixed(3));
+    });
   // Screen readers get one sentence, renewed each minute, instead of digits that change every second.
   const spoken = `${h}:${m}`;
   if (spoken !== spokenAt) {
@@ -1246,6 +1248,97 @@ function tickReset() {
   resetTimer = setTimeout(() => (left <= 1000 && !resetting ? void awaitNewShop() : tickReset()), resetting ? 30_000 : Math.max(50, Math.min(1000 - (now % 1000) + 5, left)));
 }
 
+// ---------- Flick: the countdown box's reaction game ----------
+// The day's 24 squares go dark; after a random wait one lights in spark teal, and the player clicks it (or
+// presses Space) as fast as they can. Five flicks make a round, scored by their average; the server keeps
+// each player's best round of the day and the crew's best (src/flick.ts). Clicking before the square lights
+// is "too early" and that flick starts over.
+const FLICKS = 5;
+let flick = null; // { n, times, target, litAt, timer }
+const flickOut = (text) => {
+  const out = $(".reset .flick-out");
+  if (out) out.textContent = text;
+};
+const flickSummary = (v) => [v?.mine ? fill(T.flickBest, { ms: v.mine }) : "", v?.crew ? fill(T.flickCrew, { ms: v.crew.ms, name: v.crew.name }) : ""].filter(Boolean).join(" · ");
+async function flickBoard() {
+  const { ok, body } = await api("/api/flick").catch(() => ({ ok: false }));
+  if (ok && !flick) flickOut(flickSummary(body));
+}
+function flickStop(text = "") {
+  if (!flick) return;
+  clearTimeout(flick.timer);
+  flick = null;
+  $(".reset")?.classList.remove("flicking");
+  for (const sq of document.querySelectorAll(".reset .day > i.target")) sq.classList.remove("target");
+  const go = $(".reset .flick-go");
+  if (go) go.textContent = T.flickPlay;
+  flickOut(text);
+  tickReset();
+}
+function flickStart() {
+  if (flick) return flickStop();
+  if (resetting) return;
+  flick = { n: 0, times: [], target: -1, litAt: 0, timer: 0 };
+  $(".reset")?.classList.add("flicking");
+  for (const sq of document.querySelectorAll(".reset .day > i")) sq.className = "";
+  const go = $(".reset .flick-go");
+  if (go) go.textContent = "×";
+  // Off the button, so Space flicks instead of pressing it again.
+  document.activeElement?.blur?.();
+  flickNext();
+}
+function flickNext() {
+  if (!flick) return;
+  flick.litAt = 0;
+  flickOut(`${fill(T.flickRound, { n: flick.n + 1, total: FLICKS })} · ${T.flickWait}`);
+  flick.timer = setTimeout(() => {
+    if (!flick) return;
+    const squares = [...document.querySelectorAll(".reset .day > i")];
+    let i;
+    do i = Math.floor(Math.random() * squares.length);
+    while (i === flick.target && squares.length > 1);
+    flick.target = i;
+    squares[i]?.classList.add("target");
+    flick.litAt = performance.now();
+  }, 900 + Math.random() * 2100);
+}
+function flickHit(i) {
+  if (!flick) return;
+  if (!flick.litAt) {
+    clearTimeout(flick.timer);
+    flickOut(T.flickEarly);
+    flick.timer = setTimeout(flickNext, 900);
+    return;
+  }
+  if (i !== undefined && i !== flick.target) return;
+  const ms = Math.round(performance.now() - flick.litAt);
+  document.querySelectorAll(".reset .day > i")[flick.target]?.classList.remove("target");
+  flick.times.push(ms);
+  flick.n++;
+  flick.litAt = 0;
+  flickOut(fill(T.flickResult, { ms }));
+  if (flick.n < FLICKS) flick.timer = setTimeout(flickNext, 600);
+  else void flickFinish();
+}
+async function flickFinish() {
+  const avg = Math.round(flick.times.reduce((a, b) => a + b, 0) / flick.times.length);
+  flickStop(fill(T.flickResult, { ms: avg }));
+  const { ok, body } = await api("/api/flick", { method: "POST", body: JSON.stringify({ ms: avg }) }).catch(() => ({ ok: false }));
+  if (ok && !flick) flickOut(`${fill(T.flickResult, { ms: avg })} · ${flickSummary(body)}`);
+}
+document.addEventListener("click", (e) => {
+  if (e.target.closest?.(".reset .flick-go")) flickStart();
+});
+document.addEventListener("pointerdown", (e) => {
+  const sq = flick && e.target.closest?.(".reset .day > i");
+  if (sq) flickHit([...sq.parentElement.children].indexOf(sq));
+});
+document.addEventListener("keydown", (e) => {
+  if (!flick || e.key !== " " || e.target.closest?.("input, textarea, button")) return;
+  e.preventDefault();
+  flickHit();
+});
+
 // ---------- the reset ritual ----------
 // At 00:00 UTC the old offers dim and the page waits for the bot's new shop; when it arrives (or on the
 // first visit after a reset), today's offers are dealt in one by one on a snappy spring, and a wishlist
@@ -1253,6 +1346,7 @@ function tickReset() {
 const SEEN = "daily-drip.seen-shop";
 let resetting = false;
 async function awaitNewShop() {
+  flickStop();
   resetting = true;
   const old = state.expiresAt;
   $("#today")?.classList.add("dim");
@@ -2010,7 +2104,7 @@ function shell() {
       <nav class="tabs" aria-label="sections"><i class="pill" aria-hidden="true"></i>${SECTIONS.map((k) => `<button data-section="${k}" title="${esc(T[`nav${k[0].toUpperCase()}${k.slice(1)}`])}">${ICON[k]()}${roll(T[`nav${k[0].toUpperCase()}${k.slice(1)}`])}</button>`).join("")}</nav>
       <div class="results suggest" id="suggest"></div>
     </section>
-    <section class="margin"><div class="today panel" id="today"></div><div class="reset panel"><span class="lbl"></span><div class="clock" role="timer"><span class="sr"></span>${["h", "m", "s"].map((u) => `<div class="unit" aria-hidden="true"><b class="num" data-u="${u}"></b><small>${esc(T[{ h: "actHours", m: "actMinutes", s: "actSeconds" }[u]])}</small></div>`).join("")}</div><div class="day" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--k:${(i / 23).toFixed(3)}"></i>`).join("")}<span class="fx"><span class="lane"><span class="sweep"></span></span><span class="edge"><b class="heat"></b>${Array.from({ length: 9 }, (_, i) => `<b class="chip${i % 3 === 2 ? " hot" : ""}" style="--y:${Math.floor(i / 3) * 30}%;--dx:${80 + ((i * 47) % 300)}%;--dy:-${180 + ((i * 61) % 320)}%;--t:${(1.1 + ((i * 7) % 9) / 10).toFixed(1)}s;--dl:-${(i * 0.19).toFixed(2)}s"></b>`).join("")}</span></span></div></div></section>
+    <section class="margin"><div class="today panel" id="today"></div><div class="reset panel"><div class="reset-top"><span class="lbl"></span><span class="flick-out" aria-live="polite"></span><button type="button" class="flick-go">${esc(T.flickPlay)}</button></div><div class="clock" role="timer"><span class="sr"></span>${["h", "m", "s"].map((u) => `<div class="unit" aria-hidden="true"><b class="num" data-u="${u}"></b><small>${esc(T[{ h: "actHours", m: "actMinutes", s: "actSeconds" }[u]])}</small></div>`).join("")}</div><div class="day" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--k:${(i / 23).toFixed(3)}"></i>`).join("")}<span class="fx"><span class="lane"><span class="sweep"></span></span><span class="edge"><b class="heat"></b>${Array.from({ length: 9 }, (_, i) => `<b class="chip${i % 3 === 2 ? " hot" : ""}" style="--y:${Math.floor(i / 3) * 30}%;--dx:${80 + ((i * 47) % 300)}%;--dy:-${180 + ((i * 61) % 320)}%;--t:${(1.1 + ((i * 7) % 9) / 10).toFixed(1)}s;--dl:-${(i * 0.19).toFixed(2)}s"></b>`).join("")}</span></span></div></div></section>
     <section class="board-wrap"><div class="board" id="board"></div><div class="view" id="view" hidden></div></section>
     <div class="finder" id="finder" role="dialog" aria-modal="true" aria-label="${esc(T.actSearch)}" hidden>
       <div class="scrim" data-shut></div>
@@ -2108,6 +2202,7 @@ function shell() {
   go(location.hash.replace(/^#\/?/, ""));
   addEventListener("hashchange", () => go(location.hash.replace(/^#\/?/, "")));
   tickReset();
+  void flickBoard();
   // The ritual: on the first visit after a reset (or ?ritual, to see it again).
   if (state.expiresAt && (localStorage.getItem(SEEN) !== state.expiresAt || new URLSearchParams(location.search).has("ritual"))) {
     // Hidden from the first paint, so the offers never show and then vanish before they're dealt.
