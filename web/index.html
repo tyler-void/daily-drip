@@ -146,7 +146,7 @@ html.lit-strong .stage .scrim::after { opacity: .55; }
   .reset .clock .unit { padding: 6px 10px; gap: 6px; grid-template-columns: auto 1fr; align-items: baseline; }
   .reset .clock .num { font-size: 30px; }
   .reset .clock small { letter-spacing: .06em; }
-  .day { gap: 2px; }
+  .day { --g: 2px; }
 }
 @media (min-width: 2400px) and (min-height: 600px) {
   .page { grid-template-rows: minmax(0, 1fr); }
@@ -187,11 +187,11 @@ h1 { margin: 0; font: 800 clamp(40px, 3.4vw, 80px)/.9 "Bricolage Grotesque", Gei
 /* Each digit has its own fixed width, so the cells never shift as the numbers change. */
 .clock .d { display: inline-block; width: .6em; text-align: center; }
 .clock small { font: 600 11px/16px "Geist Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); }
-.day { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; }
-.day i { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--ground-deep); box-shadow: inset 0 0 0 1px var(--line); }
+.day { --g: 3px; position: relative; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: var(--g); }
+.day > i { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--ground-deep); box-shadow: inset 0 0 0 1px var(--line); }
 /* An hour left is lit: the halo's two colours across the strip, peach first, pink last. */
-.day i.lit, .day i.now::after { background: color-mix(in oklab, var(--halo-1) calc((1 - var(--k)) * 100%), var(--halo-2)); box-shadow: none; }
-.day i.now::after { content: ""; position: absolute; inset: 0; transform-origin: left center; transform: scaleX(var(--fill, 0)); transition: transform 1s linear; }
+.day > i.lit, .day > i.now::after { background: color-mix(in oklab, var(--halo-1) calc((1 - var(--k)) * 100%), var(--halo-2)); box-shadow: none; }
+.day > i.now::after { content: ""; position: absolute; inset: 0; transform-origin: left center; transform: scaleX(var(--fill, 0)); transition: transform 1s linear; }
 .field { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; height: 58px; padding: 0 8px 0 18px; border-radius: var(--r); background: var(--ground-deep); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink-muted); transition: box-shadow var(--dur-hover) var(--ease-out-expo); }
 .field:focus-within { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px #cba6f733; color: var(--ink); }
 .field input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--ink); font: 500 18px/24px Geist, sans-serif; caret-color: var(--halo-1); }
@@ -343,7 +343,7 @@ button.field:hover { box-shadow: inset 0 0 0 1px var(--accent); color: var(--ink
 .tile.hit.ink-light .nm, .tile.hit.ink-light .gn, .tile.hit.ink-light .heart, .tile.hit.ink-light .vp { color: var(--ink); }
 .ink-light .flag { color: var(--ink); background: #11111b59; box-shadow: inset 0 0 0 1px #cdd6f440; }
 /* A watched name: the type is the art. */
-.slot.pat .word { flex: 1; display: flex; align-items: center; font: 800 clamp(28px, 2.6vw, 56px)/1 "Bricolage Grotesque", sans-serif; letter-spacing: -.03em; color: var(--ink); overflow-wrap: anywhere; }
+.slot.pat .word { flex: 1; display: flex; align-items: center; margin-top: 8px; font: 800 clamp(28px, 2.6vw, 56px)/1 "Bricolage Grotesque", sans-serif; letter-spacing: -.03em; color: var(--ink); overflow-wrap: anywhere; }
 .slot.pat .strip { display: flex; gap: 8px; height: 34%; align-items: center; }
 .slot.pat .strip img { height: 100%; max-width: 30%; object-fit: contain; opacity: .85; }
 /* An empty slot: numbered, waiting; clicking it starts a search. */
@@ -399,7 +399,10 @@ button.field:hover { box-shadow: inset 0 0 0 1px var(--accent); color: var(--ink
 .shoplist > .night { grid-column: 1 / -1; }
 .person, .night { padding: 18px; }
 .tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.night .tiles { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+/* The night market's six offers in columns that divide six evenly (3, then 6 when wide), so no row is half empty. */
+.night { container-type: inline-size; }
+.night .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (min-width: 1080px) { .night .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .off { position: absolute; left: 12px; top: 10px; font: 800 18px/1 "Bricolage Grotesque", sans-serif; color: var(--halo-1); }
 .who { display: flex; flex-wrap: wrap; gap: var(--gap); margin-bottom: 4px; }
 .who button { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 0; border-radius: 0; background: var(--ground); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-muted); font: 600 14px/1 Geist, sans-serif; cursor: pointer; }
@@ -426,6 +429,29 @@ button.field:hover { box-shadow: inset 0 0 0 1px var(--accent); color: var(--ink
 .fact .bar { height: 6px; background: var(--ground-deep); }
 .fact .bar i { display: block; height: 100%; transform-origin: left center; transform: scaleX(var(--w)); background: var(--accent); }
 .settings { display: flex; flex-direction: column; gap: var(--gap); max-width: 980px; }
+/* How it works, under the settings: the bot's guide in newspaper columns. */
+.help { container-type: inline-size; display: flex; flex-direction: column; gap: 10px; padding: 18px 22px 20px; }
+.help-intro { margin: 0; color: var(--ink-muted); font: 400 14px/24px Geist, sans-serif; }
+.help-list { columns: 2 320px; column-gap: 32px; }
+.help-sec { break-inside: avoid; padding-bottom: 16px; }
+.help-sec h3 { margin: 0 0 6px; font: 800 23px/1.1 "Bricolage Grotesque", sans-serif; letter-spacing: -.015em; }
+.help-sec p { margin: 0 0 4px; font: 400 14px/24px Geist, sans-serif; color: var(--ink); }
+.help-sec b { font-weight: 600; }
+.help-sec code { font: 600 .9em "Geist Mono", monospace; color: var(--accent); }
+/* A big screen gives the guide three columns and reading-size type, so it fills its panel instead of
+   sitting in a corner of it. */
+@container (min-width: 1100px) {
+  .help-list { columns: 3 300px; column-gap: 40px; }
+  .help-sec h3 { font-size: clamp(23px, 1.6vw, 34px); margin-bottom: 10px; }
+  .help-sec p { font-size: 18px; line-height: 30px; }
+  .help-sec { padding-bottom: 24px; }
+}
+@media (min-width: 1200px) and (min-height: 600px) {
+  .settings-view .settings { max-width: none; }
+  /* As tall as its text (no hole under a short guide), never taller than the room left: then it pages. */
+  .settings-view .help { flex: 0 1 auto; min-height: 0; }
+  .settings-view .help-list { flex: 1 1 auto; min-height: 0; overflow: hidden; column-fill: balance; }
+}
 .row-set { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 18px 22px; }
 .row-set .label { font: 600 14px/22px Geist, sans-serif; }
 .row-set .hint { color: var(--ink-muted); font-size: 14px; }
@@ -610,10 +636,29 @@ html.lite .slot.hit, html.lite .tile.hit { translate: none; }
 /* The reset ritual: the last minute, the wait, the ignition. */
 /* The last minute: the seconds take the warm colour and the last square beats with them. */
 .reset.final .num[data-u="s"] { color: var(--halo-1); }
-.reset.final .day i.now::after { transform: none; }
-.reset.final .day i.now { animation: beat 1s steps(2, jump-none) infinite; }
+.reset.final .day > i.now::after { transform: none; }
+.reset.final .day > i.now { animation: beat 1s steps(2, jump-none) infinite; }
 @keyframes beat { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .reset.final .day i.now { animation: none; } }
+/* The dramatic part: a glow at the burning edge (where the lit time ends), sparks thrown off it, and a
+   shine sweeping along the lit hours. Transform and opacity only, so it stays light on any GPU; still in
+   light mode and with reduced motion. */
+.day .fx { position: absolute; inset: 0; pointer-events: none; }
+.day .lane { position: absolute; top: 0; bottom: 0; left: 0; width: calc((100% - 23 * var(--g)) / 24 * var(--hours, 0) + var(--g) * var(--whole, 0)); overflow: hidden; }
+.day .sweep { position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: linear-gradient(90deg, transparent, #ffffff59 45%, #ffffff59 55%, transparent); transform: translateX(-100%); }
+.day .edge { position: absolute; top: 50%; left: calc((100% - 23 * var(--g)) / 24 * var(--hours, 0) + var(--g) * var(--whole, 0)); width: 0; height: 0; }
+/* The heat trail: the last few lit squares burn brighter toward the edge. */
+.day .trail { position: absolute; right: 0; top: -9px; width: 72px; height: 18px; background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--halo-2) 70%, white)); opacity: .55; animation: aura 1.2s ease-in-out infinite alternate; }
+.day .glow { position: absolute; left: -36px; top: -36px; width: 72px; height: 72px; border-radius: 50%; background: radial-gradient(circle, color-mix(in oklab, var(--halo-2) 85%, white) 0, color-mix(in oklab, var(--halo-1) 60%, transparent) 30%, transparent 70%); animation: aura 1.8s ease-in-out infinite alternate; }
+@keyframes aura { from { opacity: .55; transform: scale(.8); } to { opacity: 1; transform: scale(1.25); } }
+.day .spark { position: absolute; left: calc(var(--z) / -2); top: calc(var(--z) / -2); width: var(--z); height: var(--z); background: color-mix(in oklab, var(--halo-2) 50%, white); box-shadow: 0 0 8px 1px var(--halo-1); opacity: 0; animation: spark var(--t) var(--dl) ease-out infinite; }
+@keyframes spark { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.2); } }
+.reset.final .day .spark { animation-duration: calc(var(--t) / 2); }
+.reset.final .day .glow { animation-duration: .5s; }
+.day.spent .fx { display: none; }
+html.lite .day .spark, html.lite .day .sweep, html.lite .day .trail { display: none; }
+html.lite .day .glow { animation: none; }
+@media (prefers-reduced-motion: reduce) { .day .spark, .day .sweep { display: none; } .day .glow, .day .trail { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .reset.final .day > i.now { animation: none; } }
 #today.pre-deal .tile { opacity: 0; animation: none; }
 #today.dim .tile { opacity: .28; filter: grayscale(1); transition: opacity var(--dur-slide) var(--ease-out-expo), filter var(--dur-slide) var(--ease-out-expo); }
 .ignite { animation: ignite 900ms var(--ease-out-expo); }
@@ -683,7 +728,7 @@ html.lite .slot.hit, html.lite .tile.hit { translate: none; }
 .ag-form .w { background: var(--spark); } .ag-form .l { background: var(--danger); } .ag-form .d { background: var(--line-strong); }
 /* Every agent owned. */
 .ag-roster { flex: 1; min-height: 0; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
-.ag-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 6px; overflow: auto; min-height: 0; scrollbar-width: thin; }
+.ag-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--pick, 54px), 1fr)); gap: 6px; overflow: auto; min-height: 0; scrollbar-width: thin; }
 .ag-pick { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 0; cursor: pointer; background: linear-gradient(160deg, var(--a1), var(--a2)); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; color: var(--ink); font: 800 14px/1 "Bricolage Grotesque", sans-serif; transition: transform var(--dur-hover) var(--ease-out-expo), box-shadow var(--dur-hover) var(--ease-out-expo); }
 .ag-pick img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ag-pick small { position: absolute; right: 2px; bottom: 2px; padding: 1px 4px; background: #11111bcc; font: 600 10px/14px "Geist Mono", monospace; }
@@ -730,7 +775,7 @@ html.lite .fx-p { display: none; }
 @media (min-width: 1200px) and (min-height: 600px) {
   .agents-view .agents { flex: 1; height: auto; min-height: 0; }
   .agents-view .ag-card { min-height: 0; }
-  .ag-list { overflow: hidden; align-content: start; }
+  .ag-list { flex: 1; overflow: hidden; align-content: start; }
 }
 .ag-roster .set-head { align-items: center; }
 .center .panel { max-width: 460px; padding: 22px 24px; color: var(--ink-muted); text-align: center; }

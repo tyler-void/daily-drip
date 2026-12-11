@@ -15,6 +15,7 @@ import type { UserShop } from "./commands.ts";
 import type { MatchRow } from "./matchLog.ts";
 import type { ShopSnapshot } from "./shop.ts";
 import { agentBoard } from "./agents.ts";
+import type { HelpPage } from "./help.ts";
 import { log } from "./log.ts";
 import { S, type Strings } from "./strings.ts";
 import { addEntry, MAX_ENTRIES, removeEntry } from "./wishlist.ts";
@@ -39,6 +40,8 @@ export interface WebDeps {
   /** This Discord user's Riot PUUID, for their own numbers on the agents page. */
   puuidOf?: (userId: string) => string | null;
   /** Recap settings: this person's state, and the panel's actions by name. */
+  /** How it works, for the settings page (src/help.ts helpPage). */
+  help?: (userId: string) => HelpPage;
   settings: {
     get: (userId: string) => { recap: { enabled: boolean; trigger: string; tier: string } | null; recapsOn: boolean; dead: boolean };
     act: (userId: string, action: "on" | "off" | "presence" | "poll" | "leave") => Promise<string>;
@@ -269,6 +272,7 @@ export function createWeb(deps: WebDeps): Web {
           return json(agentBoard(deps.catalog()?.names, deps.snapshotOf(shop)?.agents, await deps.matches(), deps.puuidOf?.(userId) ?? null));
         }
         if (path === "/api/settings" && req.method === "GET") return json(deps.settings.get(userId));
+        if (path === "/api/help" && req.method === "GET") return deps.help ? json(deps.help(userId)) : new Response("not found", { status: 404 });
         if (path === "/api/settings" && req.method === "POST") {
           const body = (await req.json().catch(() => null)) as { action?: unknown } | null;
           const action = body?.action;

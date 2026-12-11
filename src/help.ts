@@ -72,3 +72,22 @@ export function helpEmbed(info: HelpInfo, opts: { isOwner: boolean; shared: bool
     footer: { text: opts.shared ? S().helpFooterShared : S().helpFooterPrivate },
   };
 }
+
+/** How it works for the web page: the same sections as the embed, as plain lines, with channel mentions
+ *  turned into names ("#shop"), since a web page can't render Discord's. Timestamps (<t:…:t>) stay for
+ *  the page to show in the reader's own time. */
+export interface HelpPage {
+  title: string;
+  intro: string;
+  sections: { name: string; lines: string[] }[];
+}
+
+export function helpPage(info: HelpInfo, opts: { isOwner: boolean; now: number }, channelName: (id: string) => string | null): HelpPage {
+  const embed = helpEmbed(info, { isOwner: opts.isOwner, shared: false, now: opts.now });
+  const plain = (text: string) => text.replace(/<#(\d+)>/g, (_, id: string) => `#${channelName(id) ?? "channel"}`);
+  return {
+    title: embed.title ?? "",
+    intro: plain(embed.description ?? ""),
+    sections: (embed.fields ?? []).map((f) => ({ name: plain(f.name), lines: plain(f.value).split("\n").filter(Boolean) })),
+  };
+}
