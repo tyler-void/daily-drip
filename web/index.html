@@ -719,7 +719,7 @@ html.lite .day .heat { animation: none; opacity: .85; }
 .ag-name { font: 800 clamp(40px, 4.2vw, 76px)/.88 "Bricolage Grotesque", sans-serif; letter-spacing: -.035em; text-transform: uppercase; text-shadow: 0 4px 30px #11111bcc; }
 .ag-line { font: 600 11px/16px "Geist Mono", monospace; letter-spacing: .08em; color: var(--ink-muted); }
 .ag-bar { height: 4px; background: #cdd6f422; }
-.ag-bar i { display: block; height: 100%; transform-origin: left center; transform: scaleX(var(--w, 0)); background: linear-gradient(90deg, var(--halo-1), var(--halo-2)); animation: fill-bar 900ms 300ms var(--ease-out-expo) both; }
+.ag-bar i { display: block; height: 100%; transform-origin: left center; transform: scaleX(var(--w, 0)); background: linear-gradient(90deg, var(--h3, var(--halo-1)), var(--h1, var(--halo-2)) 55%, var(--h2, var(--halo-2))); animation: fill-bar 900ms 300ms var(--ease-out-expo) both; }
 @keyframes fill-bar { from { transform: scaleX(0); } }
 /* The pointer's light, and a foil that shifts with the tilt. */
 /* The coating: a motif drawn for this agent (agentCoat in app.js), behind the portrait and over the name art,
@@ -742,7 +742,7 @@ html.lite .day .heat { animation: none; opacity: .85; }
   -webkit-mask-position: calc(var(--px, 0) * -14px) calc(var(--py, 0) * -10px), calc(50% - var(--px, 0) * 50%) calc(50% - var(--py, 0) * 50%); mask-position: calc(var(--px, 0) * -14px) calc(var(--py, 0) * -10px), calc(50% - var(--px, 0) * 50%) calc(50% - var(--py, 0) * 50%); }
 /* Over everything: a broad, faint band of light on the laminate, and the 1px edge catching it. */
 .ag-sheen, .ag-rim { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 420ms var(--ease-out-expo); }
-.ag-sheen { mix-blend-mode: screen; background: linear-gradient(115deg, transparent 38%, #ffffff12 46%, #ffffff24 50%, #ffffff12 54%, transparent 62%) calc(50% - var(--px, 0) * 50%) 50% / 250% 100% no-repeat; }
+.ag-sheen { mix-blend-mode: screen; background: linear-gradient(115deg, transparent 36%, color-mix(in oklab, var(--h3) 14%, transparent) 44%, color-mix(in oklab, var(--h1) 30%, transparent) 50%, color-mix(in oklab, var(--h2) 14%, transparent) 56%, transparent 64%) calc(50% - var(--px, 0) * 50%) 50% / 250% 100% no-repeat; }
 .ag-rim { padding: 1px; background: linear-gradient(115deg, transparent 35%, var(--h1) 50%, transparent 65%) calc(50% - var(--px, 0) * 50%) calc(50% - var(--py, 0) * 50%) / 200% 200% no-repeat;
   -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .ag-card.live .ag-sheen, .ag-card.live .ag-rim { opacity: 1; }
