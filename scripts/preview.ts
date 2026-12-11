@@ -11,6 +11,7 @@ import { buildCatalogEntries, buildNames } from "../src/catalog.ts";
 import { serveHttp } from "../src/http.ts";
 import { createPalettes } from "../src/palette.ts";
 import { createWeb, makeToken, webKey, webSkins } from "../src/web.ts";
+import { helpPage } from "../src/help.ts";
 
 const PORT = Number(process.env.PREVIEW_PORT ?? 8765);
 const get = async (path: string) => ((await (await fetch(`https://valorant-api.com/v1/${path}`)).json()) as { data: unknown }).data;
@@ -52,6 +53,7 @@ const web = createWeb({
   matches: async () => matches as never,
   // "you" are the first player in the fake match log, so the agents page has your numbers.
   puuidOf: () => "p0",
+  help: () => helpPage({ linking: true, recaps: true, shopChannelId: "1", recapChannelId: "2" }, { isOwner: true, now: Date.now() }, (id) => (id === "1" ? "daily-shop" : "match-recaps")),
   settings: {
     get: () => ({ recap, recapsOn: true, dead: false }),
     act: async (_user, action) => {

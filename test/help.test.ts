@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { helpEmbed, type HelpInfo, nextReset } from "../src/help.ts";
 
 const all: HelpInfo = { linking: true, recaps: true, shopChannelId: "100", recapChannelId: "200" };
@@ -35,4 +35,17 @@ test("the owner's remove shows to the owner, privately; never in a shared post",
 
 test("every field fits Discord's 1,024-character limit", () => {
   for (const f of helpEmbed(all, { isOwner: true, shared: false, now: NOW }).fields ?? []) expect(f.value.length).toBeLessThanOrEqual(1024);
+});
+
+describe("the help page for the web app", () => {
+  test("has the embed's sections as plain lines, with channel mentions turned into names", async () => {
+    const { helpPage } = await import("../src/help.ts");
+    const page = helpPage({ linking: true, recaps: true, shopChannelId: "111", recapChannelId: "222" }, { isOwner: false, now: Date.UTC(2026, 11, 11) }, (id) => (id === "111" ? "daily-shop" : null));
+    expect(page.title.length).toBeGreaterThan(0);
+    const text = JSON.stringify(page);
+    expect(text).toContain("#daily-shop");
+    expect(text).toContain("#channel");
+    expect(text).not.toContain("<#");
+    expect(page.sections.every((s) => s.lines.length > 0)).toBe(true);
+  });
 });

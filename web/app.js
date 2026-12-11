@@ -263,7 +263,7 @@ function renderBoard() {
     </div>`);
   }
   for (let k = n + 1; k <= state.max; k++) {
-    slots.push(`<button class="slot empty" data-empty aria-label="${esc(T.actSearch)}"><span class="no">${two(k)}</span>${ICON.plus()}</button>`);
+    slots.push(`<button class="slot empty" data-empty data-audit-space aria-label="${esc(T.actSearch)}"><span class="no">${two(k)}</span>${ICON.plus()}</button>`);
   }
   board.innerHTML = slots.join("");
   for (const count of document.querySelectorAll(".count")) {
@@ -333,7 +333,7 @@ function fitBoard() {
   }
 }
 let fitFrame = 0;
-addEventListener("resize", () => { cancelAnimationFrame(fitFrame); fitFrame = requestAnimationFrame(() => { fitBoard(); renderSuggest(); repage(); }); });
+addEventListener("resize", () => { cancelAnimationFrame(fitFrame); fitFrame = requestAnimationFrame(() => { fitBoard(); renderSuggest(); fitRoster(); repage(); }); });
 
 // ---------- pages ----------
 // From a laptop up the page is one screen and never scrolls: a list longer than its box (the
@@ -346,46 +346,85 @@ const pagerHtml = (key) => `<div class="pager" data-pager="${key}" hidden><butto
 function paginate(box) {
   const items = [...box.children];
   for (const el of items) el.hidden = false;
-  box.starts = [0];
+  box.pages = [items.map((_, i) => i)];
   if (FIT.matches && items.length && box.offsetParent) {
+    balanceRows(box);
     const fits = () => box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1;
-    const show = (from, n) => items.forEach((el, i) => (el.hidden = i < from || i >= from + n));
-    for (;;) {
-      const from = box.starts.at(-1);
-      let lo = 1, hi = items.length - from;
-      show(from, hi);
-      if (fits()) break;
-      hi--;
-      while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); show(from, mid); if (fits()) lo = mid; else hi = mid - 1; }
-      box.starts.push(from + lo);
+    const show = (set) => items.forEach((el, i) => (el.hidden = !set.has(i)));
+    if (!fits()) {
+      // First fit: each page takes, in order, every remaining item that still fits, so a line too big for the
+      // space left is passed over for a smaller one after it instead of leaving a hole (the empty-space rule).
+      const left = items.map((_, i) => i);
+      box.pages = [];
+      while (left.length) {
+        const page = new Set();
+        for (const i of left) {
+          page.add(i);
+          show(page);
+          if (!fits() && page.size > 1) page.delete(i);
+        }
+        box.pages.push([...page].sort((a, b) => a - b));
+        for (const i of page) left.splice(left.indexOf(i), 1);
+      }
     }
   }
   // Every page's next name is stacked in one cell, so the pager is as wide as the longest one on every
   // page and its buttons never move under the pointer while turning.
   const ctrl = document.querySelector(`[data-pager="${box.dataset.paged}"]`);
-  if (ctrl) $(".peek", ctrl).innerHTML = box.starts.slice(1).map((st, i) => `<span data-p="${i}">${esc(items[st]?.dataset.peek ?? "")}</span>`).join("");
+  if (ctrl) $(".peek", ctrl).innerHTML = box.pages.slice(1).map((pg, i) => `<span data-p="${i}">${esc(items[pg[0]]?.dataset.peek ?? "")}</span>`).join("");
   turn(box, pageAt.get(box.dataset.paged) ?? 0);
 }
 
+/** Grids of tiles inside paged items (a collection line) get columns that divide their tiles evenly: twelve
+ *  skins over two rows are 6 + 6, not 9 + 3 with a hole; the tiles grow instead. */
+function balanceRows(box) {
+  for (const grid of box.querySelectorAll(".set > .tiles")) {
+    grid.style.removeProperty("grid-template-columns");
+    const n = grid.children.length;
+    if (n < 2) continue;
+    const gap = Number.parseFloat(getComputedStyle(grid).columnGap) || 0;
+    const min = Number.parseFloat(getComputedStyle(grid.closest(".sets") ?? grid).getPropertyValue("--tile")) || 124;
+    const most = Math.max(1, Math.floor((grid.clientWidth + gap) / (min + gap)));
+    const rows = Math.ceil(n / most);
+    grid.style.gridTemplateColumns = `repeat(${Math.ceil(n / rows)}, minmax(0, 1fr))`;
+  }
+}
+
 function turn(box, page) {
-  const { starts } = box;
+  const { pages } = box;
   const key = box.dataset.paged;
-  const p = Math.max(0, Math.min(starts.length - 1, page));
+  const p = Math.max(0, Math.min(pages.length - 1, page));
   pageAt.set(key, p);
   const items = [...box.children];
-  const end = starts[p + 1] ?? items.length;
-  items.forEach((el, i) => (el.hidden = i < starts[p] || i >= end));
+  const shown = new Set(pages[p]);
+  items.forEach((el, i) => (el.hidden = !shown.has(i)));
   const ctrl = document.querySelector(`[data-pager="${key}"]`);
   if (!ctrl) return;
-  ctrl.hidden = starts.length < 2;
-  $(".of", ctrl).textContent = `${p + 1} / ${starts.length}`;
+  ctrl.hidden = pages.length < 2;
+  $(".of", ctrl).textContent = `${p + 1} / ${pages.length}`;
   $("[data-turn='-1']", ctrl).disabled = p === 0;
   // The next button names what the next page starts with: people page to find a friend or a line.
   const ahead = $("[data-turn='1']", ctrl);
-  const peek = items[end]?.dataset.peek ?? "";
-  ahead.disabled = p === starts.length - 1;
+  const peek = pages[p + 1] ? (items[pages[p + 1][0]]?.dataset.peek ?? "") : "";
+  ahead.disabled = p === pages.length - 1;
   for (const name of $(".peek", ahead).children) name.classList.toggle("on", name.dataset.p === String(p));
   ahead.setAttribute("aria-label", peek ? `${T.pageNext}: ${peek}` : T.pageNext);
+}
+
+/** One screen: the agent portraits take the roster's space, as large as all of them fit (54–220px). */
+function fitRoster() {
+  const list = $(".ag-list");
+  if (!list || !list.offsetParent) return;
+  list.style.removeProperty("--pick");
+  if (!FIT.matches) return;
+  const n = list.children.length, W = list.clientWidth, H = list.clientHeight, gap = 6;
+  let size = 54;
+  for (let s = 220; s > 54; s -= 2) {
+    const cols = Math.max(1, Math.floor((W + gap) / (s + gap)));
+    const rows = Math.ceil(n / cols);
+    if (rows * s + (rows - 1) * gap <= H) { size = s; break; }
+  }
+  list.style.setProperty("--pick", `${size}px`);
 }
 
 function repage() {
@@ -395,7 +434,7 @@ function repage() {
 /** The paged list in view: the finder's results while it is open, else the open section's. */
 const pagedInView = () => {
   const open = $("#finder")?.hidden === false ? $("#finder [data-paged]") : null;
-  return [open, ...document.querySelectorAll("[data-paged]")].find((b) => b?.offsetParent && b.starts?.length > 1);
+  return [open, ...document.querySelectorAll("[data-paged]")].find((b) => b?.offsetParent && b.pages?.length > 1);
 };
 document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-turn]");
@@ -408,7 +447,7 @@ let wheelAcc = 0, wheelAt = 0;
 addEventListener("wheel", (e) => {
   if (!FIT.matches || document.querySelector(".stage")) return;
   const box = e.target.closest?.(".view, .results")?.querySelector("[data-paged]");
-  if (!box || !(box.starts?.length > 1)) return;
+  if (!box || !(box.pages?.length > 1)) return;
   wheelAcc += e.deltaY;
   if (Math.abs(wheelAcc) < 60 || performance.now() - wheelAt < 450) return;
   turn(box, (pageAt.get(box.dataset.paged) ?? 0) + Math.sign(wheelAcc));
@@ -509,10 +548,11 @@ function renderSection() {
   if (!draw) return;
   const [html, key, path] = draw;
   if (!cache[key]) view.innerHTML = `<div class="view-note panel">${esc(T.actLoading)}</div>`;
-  load(key, path)
-    .then((data) => {
+  Promise.all([load(key, path), key === "settings" ? load("help", "/api/help").then((h) => (helpData = h)).catch(() => null) : null])
+    .then(([data]) => {
       if (section !== key) return;
       view.innerHTML = html(data);
+      if (key === "agents") fitRoster();
       repage();
       landed();
     })
@@ -749,7 +789,7 @@ function tiltCard(e) {
   card.style.setProperty("--my", `${e.clientY - r.top}px`);
 }
 
-function settingsHtml(s) {
+function settingsHtml(s, help = helpData) {
   const seg = (name, value, options) => `<div class="seg" role="radiogroup"><i class="pill" aria-hidden="true"></i>${options.map(([v, label]) => `<button role="radio" data-set="${v}" aria-checked="${value === v}">${roll(label)}</button>`).join("")}</div>`;
   const recap = s.recap;
   return `<div class="view-head"><h2>${esc(T.setTitle)}</h2></div><div class="settings">
@@ -758,7 +798,24 @@ function settingsHtml(s) {
       ${recap ? seg("recap", recap.enabled ? "on" : "off", [["on", T.setOn], ["off", T.setOff]]) : `<button class="btn" data-set="on">${roll(T.setJoin)}</button>`}</section>
       ${recap ? `<section class="panel row-set"><div><div class="label">${esc(T.setTrigger)}</div></div>${seg("trigger", recap.trigger, [["presence", T.setPresence], ["poll", T.setPoll]])}</section>
       <section class="panel row-set"><div></div><button class="btn danger" data-set="leave">${roll(T.setLeave)}</button></section>` : ""}` : `<section class="panel row-set"><div class="hint">${esc(T.actRecapsOff)}</div></section>`}
-  </div>`;
+  </div>${help ? helpHtml(help) : ""}`;
+}
+
+// How it works: the bot's own guide (src/help.ts helpPage), under the settings. Its sections flow in
+// columns and turn pages when they don't fit, so the settings page has no hole under four short rows.
+let helpData = null;
+/** One line of the guide: escaped, then its **bold**, `code` and Discord times (<t:…:t>, the reader's own). */
+function helpLine(text) {
+  return esc(text)
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/&lt;t:(\d+):t&gt;/g, (_, t) => esc(new Date(Number(t) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })));
+}
+function helpHtml(h) {
+  return `<section class="help panel"><div class="set-head"><span class="name">${helpLine(h.title)}</span>${pagerHtml("help")}</div>
+    <p class="help-intro">${helpLine(h.intro)}</p>
+    <div class="help-list" data-paged="help">${h.sections.map((sec) => `<div class="help-sec" data-peek="${esc(sec.name.replace(/[`*]/g, ""))}"><h3>${helpLine(sec.name)}</h3>${sec.lines.map((l) => `<p>${helpLine(l)}</p>`).join("")}</div>`).join("")}</div>
+  </section>`;
 }
 
 async function setting(action) {
@@ -766,6 +823,7 @@ async function setting(action) {
     const { body } = await api("/api/settings", { method: "POST", body: JSON.stringify({ action }) });
     cache.settings = Promise.resolve(body);
     $("#view").innerHTML = settingsHtml(body);
+    repage();
     toast(body.message);
   } catch (err) {
     if (err.fatal) center(err.message);
@@ -810,13 +868,21 @@ function tickReset() {
   setNum("s", s);
   // The day: one lit square per whole hour left, then the hour in progress draining by the minute.
   const hourLeft = (left % 3_600_000) / 3_600_000;
-  [...el.querySelectorAll(".day i")].forEach((sq, i) => {
+  // The burning edge: where the lit time ends (whole hours plus the hour in progress).
+  const day = $(".reset .day");
+  day?.style.setProperty("--whole", String(h));
+  day?.style.setProperty("--hours", (h + hourLeft).toFixed(4));
+  day?.classList.toggle("spent", left <= 0);
+  [...el.querySelectorAll(".day > i")].forEach((sq, i) => {
     sq.className = i < h ? "lit" : i === h && hourLeft > 0 ? "now" : "";
     if (i === h) sq.style.setProperty("--fill", hourLeft.toFixed(3));
   });
   // Screen readers get one sentence, renewed each minute, instead of digits that change every second.
   const spoken = `${h}:${m}`;
   if (spoken !== spokenAt) {
+    // A shine runs down the lit hours once each minute: motion that marks a change, not a loop.
+    const sweep = $(".reset .sweep");
+    if (spokenAt && sweep && !reduced() && !document.documentElement.classList.contains("lite")) sweep.animate([{ transform: "translateX(-100%)" }, { transform: "translateX(260%)" }], { duration: 1600, easing: "cubic-bezier(.16, 1, .3, 1)" });
     spokenAt = spoken;
     $(".reset .sr").textContent = resetting ? T.actResetting : fill(T.actResetLeft, { h, m });
   }
@@ -1588,7 +1654,7 @@ function shell() {
       <nav class="tabs" aria-label="sections"><i class="pill" aria-hidden="true"></i>${SECTIONS.map((k) => `<button data-section="${k}" title="${esc(T[`nav${k[0].toUpperCase()}${k.slice(1)}`])}">${ICON[k]()}${roll(T[`nav${k[0].toUpperCase()}${k.slice(1)}`])}</button>`).join("")}</nav>
       <div class="results suggest" id="suggest"></div>
     </section>
-    <section class="margin"><div class="today panel" id="today"></div><div class="reset panel"><span class="lbl"></span><div class="clock" role="timer"><span class="sr"></span>${["h", "m", "s"].map((u) => `<div class="unit" aria-hidden="true"><b class="num" data-u="${u}"></b><small>${esc(T[{ h: "actHours", m: "actMinutes", s: "actSeconds" }[u]])}</small></div>`).join("")}</div><div class="day" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--k:${(i / 23).toFixed(3)}"></i>`).join("")}</div></div></section>
+    <section class="margin"><div class="today panel" id="today"></div><div class="reset panel"><span class="lbl"></span><div class="clock" role="timer"><span class="sr"></span>${["h", "m", "s"].map((u) => `<div class="unit" aria-hidden="true"><b class="num" data-u="${u}"></b><small>${esc(T[{ h: "actHours", m: "actMinutes", s: "actSeconds" }[u]])}</small></div>`).join("")}</div><div class="day" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--k:${(i / 23).toFixed(3)}"></i>`).join("")}<span class="fx"><span class="lane"><span class="sweep"></span></span><span class="edge"><b class="trail"></b><b class="glow"></b><b class="spark" style="--dx:-28px;--dy:-10px;--t:0.9s;--dl:-0.00s;--z:2px"></b><b class="spark" style="--dx:-23px;--dy:-41px;--t:1.6s;--dl:-0.37s;--z:5px"></b><b class="spark" style="--dx:13px;--dy:-63px;--t:1.3s;--dl:-0.74s;--z:4px"></b><b class="spark" style="--dx:28px;--dy:-21px;--t:1.0s;--dl:-1.11s;--z:3px"></b><b class="spark" style="--dx:-37px;--dy:-36px;--t:1.7s;--dl:-1.48s;--z:2px"></b><b class="spark" style="--dx:-6px;--dy:-69px;--t:1.4s;--dl:-1.85s;--z:5px"></b><b class="spark" style="--dx:24px;--dy:-32px;--t:1.1s;--dl:-0.32s;--z:4px"></b><b class="spark" style="--dx:-51px;--dy:-26px;--t:1.8s;--dl:-0.69s;--z:3px"></b><b class="spark" style="--dx:-28px;--dy:-69px;--t:1.5s;--dl:-1.06s;--z:2px"></b><b class="spark" style="--dx:15px;--dy:-43px;--t:1.2s;--dl:-1.43s;--z:5px"></b><b class="spark" style="--dx:54px;--dy:-31px;--t:0.9s;--dl:-1.80s;--z:4px"></b><b class="spark" style="--dx:-21px;--dy:-26px;--t:1.6s;--dl:-0.27s;--z:3px"></b><b class="spark" style="--dx:2px;--dy:-50px;--t:1.3s;--dl:-0.64s;--z:2px"></b><b class="spark" style="--dx:46px;--dy:-49px;--t:1.0s;--dl:-1.01s;--z:5px"></b><b class="spark" style="--dx:-32px;--dy:-21px;--t:1.7s;--dl:-1.38s;--z:4px"></b><b class="spark" style="--dx:-14px;--dy:-53px;--t:1.4s;--dl:-1.75s;--z:3px"></b></span></span></div></div></section>
     <section class="board-wrap"><div class="board" id="board"></div><div class="view" id="view" hidden></div></section>
     <div class="finder" id="finder" role="dialog" aria-modal="true" aria-label="${esc(T.actSearch)}" hidden>
       <div class="scrim" data-shut></div>
