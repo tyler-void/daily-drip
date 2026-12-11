@@ -271,6 +271,8 @@ export const DEFAULT_STRINGS = {
   stageBase: "Base",
   stageNoVideo: "Riot has no preview video for this one.",
   stageClose: "Close",
+  pagePrev: "Previous page",
+  pageNext: "Next page",
   stagePlay: "Play preview",
   stageSize: "{mb} MB",
   stageSound: "Sound on",

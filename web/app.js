@@ -19,6 +19,8 @@ const ICON = {
   play: () => svg('<polygon points="6 3 20 12 6 21 6 3"/>', "i"),
   sound: () => svg('<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>', "i s"),
   mute: () => svg('<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="m22 9-6 6M16 9l6 6"/>', "i s"),
+  prev: () => svg('<path d="m15 18-6-6 6-6"/>', "i s"),
+  next: () => svg('<path d="m9 18 6-6-6-6"/>', "i s"),
   eye: () => svg('<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>', "i s"),
 };
 
@@ -141,7 +143,7 @@ function tile(s, mark, hit, cls = "", vp = null) {
   return `<div class="tile ${mark} ${hit ? "hit" : ""} ${owned ? "owned" : ""} ${just} ${pt.cls} ${cls}" style="--i:${cascade++};${pt.style}">
     <button class="open" data-open="${esc(s.n)}" aria-label="${esc(s.n)}"></button>
     <button class="heart" data-skin="${esc(s.n)}" aria-pressed="${mark === "mine"}" aria-label="${esc(mark === "mine" ? T.stageOn : T.stageAdd)}">${ICON.heart("i s")}</button>
-    <span class="art">${s.i ? `<img loading="lazy" decoding="async" alt="" src="${esc(s.i)}">` : ""}</span>
+    <span class="art" aria-hidden="true">${s.i ? `<img loading="lazy" decoding="async" alt="" src="${esc(s.i)}">` : ""}</span>
     <span class="nm">${esc(s.n)}</span>
     <span class="gn">${esc(s.w)}${vp ? ` · <b class="vp">${vp.toLocaleString()} VP</b>` : ""}</span>
     ${hit ? `<span class="flag">${esc(T.wishInShop)}</span>` : owned ? `<span class="flag own">${esc(T.colOwnedMark)}</span>` : ""}
@@ -149,6 +151,7 @@ function tile(s, mark, hit, cls = "", vp = null) {
 }
 
 function renderResults() {
+  requestAnimationFrame(repage);
   const box = $("#results");
   const page = $(".page");
   const q = query.trim();
@@ -166,12 +169,12 @@ function renderResults() {
     const missing = skins.filter((s) => lines.has(s.l) && markOf(s, exact, pats) === "" && !owned.has(fold(s.n)));
     const pool = missing.length ? missing : skins.filter((s) => rarityRank(s.r) === 0);
     const title = missing.length ? T.actSuggest : T.actRarest;
-    box.innerHTML = `<div class="rhead"><h2 class="rtitle">${esc(title)}</h2></div>${grouped(pool.slice(0, 90).map((s) => ({ s, score: 0 })))
+    box.innerHTML = `<div class="rhead"><h2 class="rtitle">${esc(title)}</h2>${pagerHtml("results")}</div><div class="groups" data-paged="results">${grouped(pool.slice(0, 90).map((s) => ({ s, score: 0 })))
       .map(
-        (g) => `<div class="line"><span class="name">${esc(g.line)}</span>${g.skin.r ? `<span class="chip" style="${rc(g.skin)}">${esc(g.skin.r)}</span>` : ""}</div>
-        <div class="tiles">${[...g.skins].sort((a, b) => a.n.localeCompare(b.n)).map((s) => tile(s, "", today.has(fold(s.n)))).join("")}</div>`,
+        (g) => `<section class="grp" data-peek="${esc(g.line)}" style="--n:${g.skins.length}"><div class="line"><span class="name">${esc(g.line)}</span>${g.skin.r ? `<span class="chip" style="${rc(g.skin)}">${esc(g.skin.r)}</span>` : ""}</div>
+        <div class="tiles">${[...g.skins].sort((a, b) => a.n.localeCompare(b.n)).map((s) => tile(s, "", today.has(fold(s.n)))).join("")}</div></section>`,
       )
-      .join("")}`;
+      .join("")}</div>`;
     return;
   }
   const found = search(q);
@@ -183,14 +186,18 @@ function renderResults() {
     box.innerHTML = `<div class="rhead"><span>${esc(count)}</span>${watch}</div><div class="none">${esc(fill(T.actNoMatch, { q }))}</div>`;
     return;
   }
+  if (q !== lastQuery) pageAt.delete("results");
+  lastQuery = q;
   const groups = grouped(found.slice(0, MAX_TILES));
-  box.innerHTML = `<div class="rhead"><span>${esc(count)}</span>${watch}</div>${groups
+  box.innerHTML = `<div class="rhead"><span>${esc(count)}</span>${watch}${pagerHtml("results")}</div><div class="groups" data-paged="results">${groups
     .map(
-      (g) => `<div class="line"><span class="name">${esc(g.line)}</span>${g.skin.r ? `<span class="chip" style="${rc(g.skin)}">${esc(g.skin.r)}</span>` : ""}</div>
-      <div class="tiles">${[...g.skins].sort((a, b) => a.n.localeCompare(b.n)).map((s) => tile(s, markOf(s, exact, pats), today.has(fold(s.n)))).join("")}</div>`,
+      (g) => `<section class="grp" data-peek="${esc(g.line)}" style="--n:${g.skins.length}"><div class="line"><span class="name">${esc(g.line)}</span>${g.skin.r ? `<span class="chip" style="${rc(g.skin)}">${esc(g.skin.r)}</span>` : ""}</div>
+      <div class="tiles">${[...g.skins].sort((a, b) => a.n.localeCompare(b.n)).map((s) => tile(s, markOf(s, exact, pats), today.has(fold(s.n)))).join("")}</div></section>`,
     )
-    .join("")}`;
+    .join("")}</div>`;
 }
+
+let lastQuery = "";
 
 function renderToday() {
   const box = $("#today");
@@ -219,8 +226,8 @@ function renderBoard() {
     const just = justAdded && fold(justAdded) === fold(s.n) ? "just" : "";
     const pt = paint(s);
     return `<div class="slot ${size} ${hit ? "hit" : ""} ${just} ${pt.cls}" style="--i:${n - 1};${pt.style}" data-slot="${esc(s.n)}" data-open="${esc(s.n)}">
-      <div class="top"><span class="chip" style="${rc(s)}">${esc(hit ? T.wishInShop : (s.r ?? ""))}</span><span class="no">${two(n)}</span></div>
-      <div class="art">${s.i ? `<img alt="" src="${esc(s.i)}">` : ""}</div>
+      <div class="top"><span class="chip" style="${rc(s)}"><span class="rt">${esc(hit ? T.wishInShop : (s.r ?? ""))}</span></span><span class="no">${two(n)}</span></div>
+      <div class="art" aria-hidden="true">${s.i ? `<img alt="" src="${esc(s.i)}">` : ""}</div>
       <div class="nm">${esc(s.n)}</div>
       <div class="gn">${esc(s.l ? `${s.w} · ${s.l}` : s.w)}</div>
       <button class="rm" data-remove="${esc(s.n)}" aria-label="${esc(fill(T.actRemove, { entry: s.n }))}">${ICON.close()}</button>
@@ -234,18 +241,166 @@ function renderBoard() {
     slots.push(`<div class="slot w2 pat ${pt.cls}" style="${pt.style}" data-slot="${esc(p)}">
       <div class="top"><span class="chip">${esc(fill(T.actWatchCount, { n: matches.length }))}</span><span class="no">${two(n)}</span></div>
       <div class="word">${esc(p)}</div>
-      <div class="strip">${matches.slice(0, 3).map((s) => (s.i ? `<img alt="" loading="lazy" src="${esc(s.i)}">` : "")).join("")}</div>
+      <div class="strip" aria-hidden="true">${matches.slice(0, 3).map((s) => (s.i ? `<img alt="" loading="lazy" src="${esc(s.i)}">` : "")).join("")}</div>
       <button class="rm" data-remove="${esc(p)}" aria-label="${esc(fill(T.actRemove, { entry: p }))}">${ICON.close()}</button>
     </div>`);
   }
   for (let k = n + 1; k <= state.max; k++) {
-    slots.push(`<button class="slot empty${k > n + 4 ? " more" : ""}" data-empty aria-label="${esc(T.actSearch)}"><span class="no">${two(k)}</span>${ICON.plus()}</button>`);
+    slots.push(`<button class="slot empty" data-empty aria-label="${esc(T.actSearch)}"><span class="no">${two(k)}</span>${ICON.plus()}</button>`);
   }
   board.innerHTML = slots.join("");
   const count = $(".count");
   count.innerHTML = `<b>${two(state.entries.length)}</b>/ ${state.max}`;
   count.classList.toggle("full", state.entries.length >= state.max);
+  fitBoard();
 }
+
+/** Closes the board into a rectangle: the last open slot stretches across what is left of the bottom
+ *  row; a phone shows one row of open slots, not a long run; on the spread the rows grow (up to 1.3x
+ *  their width) until the board's bottom meets the other two columns'. Measured, so it follows the
+ *  board's own column count at any width. */
+function fitBoard() {
+  const board = $("#board");
+  if (!board || board.hidden) return;
+  const all = [...board.children];
+  const empties = all.filter((el) => el.matches(".empty"));
+  for (const el of empties) { el.style.gridColumn = ""; el.hidden = false; }
+  board.style.gridAutoRows = "";
+  board.style.removeProperty("--cols");
+  const gap = Number.parseFloat(getComputedStyle(board).columnGap) || 0;
+  const roomH = () => board.parentElement.getBoundingClientRect().bottom - board.getBoundingClientRect().top;
+  if (FIT.matches) {
+    // The fewest columns (so the biggest cells) whose square cells still fit the board's height.
+    const area = all.reduce((a, el) => a + (el.matches(".big") ? 4 : el.matches(".w2") ? 2 : 1), 0);
+    const W = board.clientWidth, H = roomH();
+    let c = 3;
+    for (; c < 16; c++) { const cw = (W - (c - 1) * gap) / c, r = Math.ceil(area / c); if (r * cw + (r - 1) * gap <= H) break; }
+    board.style.setProperty("--cols", String(c));
+  }
+  const cols = Number.parseInt(getComputedStyle(board).getPropertyValue("--cols")) || 1;
+  const colW = (board.clientWidth - (cols - 1) * gap) / cols;
+  const lastRow = () => {
+    const shown = all.filter((el) => !el.hidden);
+    const bottom = Math.max(...shown.map((el) => el.getBoundingClientRect().bottom));
+    const row = shown.filter((el) => Math.abs(el.getBoundingClientRect().bottom - bottom) < 2);
+    const used = Math.round(row.reduce((w, el) => w + el.getBoundingClientRect().width + gap, 0) / (colW + gap));
+    return { row, free: cols - used, bottom };
+  };
+  if (cols <= 2 && empties.length) {
+    // A phone: open slots enough to finish the current row, else one row of two.
+    for (const el of empties.slice(2)) el.hidden = true;
+    const { row } = lastRow();
+    if (row.length === 1 && row[0].matches(".empty") && !empties[1]?.hidden) row[0].hidden = true;
+  }
+  // Spread the bottom row's leftover over the open slots there, so each stays near the base square. One
+  // open slot alone in the last row shares the row above's width instead (when that row is all open).
+  const { row, free } = lastRow();
+  const spread = (items, width) => items.forEach((el, k) => { const span = Math.floor(width / items.length) + (k < width % items.length ? 1 : 0); el.style.gridColumn = span > 1 ? `span ${span}` : ""; });
+  const left = (el) => el.getBoundingClientRect().left;
+  const tail = row.sort((a, b) => left(a) - left(b));
+  if (free > 0 && tail.every((el) => el.matches(".empty"))) {
+    const above = all.filter((el) => !el.hidden && Math.abs(el.getBoundingClientRect().bottom - (tail[0].getBoundingClientRect().top - gap)) < 2);
+    if (tail.length === 1 && above.length && above.every((el) => el.matches(".empty")) && above.length + 1 <= cols * 2) {
+      const both = [...above.sort((a, b) => left(a) - left(b)), ...tail];
+      const first = Math.ceil(both.length / 2);
+      spread(both.slice(0, first), cols);
+      spread(both.slice(first), cols);
+    } else spread(tail, tail.length + free);
+  } else if (free > 0 && tail.at(-1)?.matches(".empty")) tail.at(-1).style.gridColumn = `span ${1 + free}`;
+  if (FIT.matches) {
+    // Then the rows stretch (up to 1.3x their width) until the board's bottom meets the screen's.
+    const rows = Math.round((lastRow().bottom - board.getBoundingClientRect().top + gap) / (colW + gap));
+    const fit = (roomH() - (rows - 1) * gap) / rows;
+    if (rows > 0) board.style.gridAutoRows = `${Math.max(48, Math.min(fit, colW * 1.3))}px`;
+  }
+}
+let fitFrame = 0;
+addEventListener("resize", () => { cancelAnimationFrame(fitFrame); fitFrame = requestAnimationFrame(() => { fitBoard(); repage(); }); });
+
+// ---------- pages ----------
+// From a laptop up the page is one screen and never scrolls: a list longer than its box (the
+// collection, everyone's shops, search results) turns pages. A page holds as many whole items as fit,
+// measured, so it follows the window at any size; turning keeps the page across re-renders.
+const FIT = matchMedia("(min-width: 1200px) and (min-height: 600px)");
+const pageAt = new Map();
+const pagerHtml = (key) => `<div class="pager" data-pager="${key}" hidden><button data-turn="-1" aria-label="${esc(T.pagePrev)}">${ICON.prev()}</button><span class="of"></span><button class="ahead" data-turn="1" aria-label="${esc(T.pageNext)}"><span class="peek"></span>${ICON.next()}</button></div>`;
+
+function paginate(box) {
+  const items = [...box.children];
+  for (const el of items) el.hidden = false;
+  box.starts = [0];
+  if (FIT.matches && items.length && box.offsetParent) {
+    const fits = () => box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1;
+    const show = (from, n) => items.forEach((el, i) => (el.hidden = i < from || i >= from + n));
+    for (;;) {
+      const from = box.starts.at(-1);
+      let lo = 1, hi = items.length - from;
+      show(from, hi);
+      if (fits()) break;
+      hi--;
+      while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); show(from, mid); if (fits()) lo = mid; else hi = mid - 1; }
+      box.starts.push(from + lo);
+    }
+  }
+  // Every page's next name is stacked in one cell, so the pager is as wide as the longest one on every
+  // page and its buttons never move under the pointer while turning.
+  const ctrl = document.querySelector(`[data-pager="${box.dataset.paged}"]`);
+  if (ctrl) $(".peek", ctrl).innerHTML = box.starts.slice(1).map((st, i) => `<span data-p="${i}">${esc(items[st]?.dataset.peek ?? "")}</span>`).join("");
+  turn(box, pageAt.get(box.dataset.paged) ?? 0);
+}
+
+function turn(box, page) {
+  const { starts } = box;
+  const key = box.dataset.paged;
+  const p = Math.max(0, Math.min(starts.length - 1, page));
+  pageAt.set(key, p);
+  const items = [...box.children];
+  const end = starts[p + 1] ?? items.length;
+  items.forEach((el, i) => (el.hidden = i < starts[p] || i >= end));
+  const ctrl = document.querySelector(`[data-pager="${key}"]`);
+  if (!ctrl) return;
+  ctrl.hidden = starts.length < 2;
+  $(".of", ctrl).textContent = `${p + 1} / ${starts.length}`;
+  $("[data-turn='-1']", ctrl).disabled = p === 0;
+  // The next button names what the next page starts with: people page to find a friend or a line.
+  const ahead = $("[data-turn='1']", ctrl);
+  const peek = items[end]?.dataset.peek ?? "";
+  ahead.disabled = p === starts.length - 1;
+  for (const name of $(".peek", ahead).children) name.classList.toggle("on", name.dataset.p === String(p));
+  ahead.setAttribute("aria-label", peek ? `${T.pageNext}: ${peek}` : T.pageNext);
+}
+
+function repage() {
+  for (const box of document.querySelectorAll("[data-paged]")) paginate(box);
+}
+
+/** The paged list in view: search results while searching, else the open section's. */
+const pagedInView = () => [...document.querySelectorAll("[data-paged]")].find((b) => b.offsetParent && b.starts?.length > 1);
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-turn]");
+  if (!btn) return;
+  const box = $(`[data-paged="${btn.closest("[data-pager]").dataset.pager}"]`);
+  if (box) turn(box, (pageAt.get(box.dataset.paged) ?? 0) + Number(btn.dataset.turn));
+});
+// The wheel and PageUp/PageDown turn pages where nothing scrolls.
+let wheelAcc = 0, wheelAt = 0;
+addEventListener("wheel", (e) => {
+  if (!FIT.matches || document.querySelector(".stage")) return;
+  const box = e.target.closest?.(".view, .results")?.querySelector("[data-paged]");
+  if (!box || !(box.starts?.length > 1)) return;
+  wheelAcc += e.deltaY;
+  if (Math.abs(wheelAcc) < 60 || performance.now() - wheelAt < 450) return;
+  turn(box, (pageAt.get(box.dataset.paged) ?? 0) + Math.sign(wheelAcc));
+  wheelAcc = 0;
+  wheelAt = performance.now();
+}, { passive: true });
+addEventListener("keydown", (e) => {
+  if ((e.key !== "PageDown" && e.key !== "PageUp") || document.querySelector(".stage")) return;
+  const box = pagedInView();
+  if (!box) return;
+  e.preventDefault();
+  turn(box, (pageAt.get(box.dataset.paged) ?? 0) + (e.key === "PageDown" ? 1 : -1));
+});
 
 function render() {
   renderBoard();
@@ -262,7 +417,9 @@ function go(name) {
   for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-current", String(b.dataset.section === section));
   $("#board").hidden = section !== "wishlist";
   $("#view").hidden = section === "wishlist";
+  if (section === "wishlist") fitBoard();
   renderSection();
+  repage();
 }
 
 async function load(key, path) {
@@ -273,13 +430,14 @@ async function load(key, path) {
 function renderSection() {
   const view = $("#view");
   if (!view || section === "wishlist") return;
-  if (section === "collection") return void (view.innerHTML = collectionHtml());
+  view.className = `view ${section}-view`;
+  if (section === "collection") { view.innerHTML = collectionHtml(); return void repage(); }
   const draw = { shops: [shopsHtml, "shops", "/api/shops"], stats: [statsHtml, "stats", "/api/stats"], settings: [settingsHtml, "settings", "/api/settings"] }[section];
   if (!draw) return;
   const [html, key, path] = draw;
   if (!cache[key]) view.innerHTML = `<div class="view-note panel">${esc(T.actLoading)}</div>`;
   load(key, path)
-    .then((data) => { if (section === key) view.innerHTML = html(data); })
+    .then((data) => { if (section === key) { view.innerHTML = html(data); repage(); } })
     .catch((err) => { if (err.fatal) center(err.message); else view.innerHTML = `<div class="view-note panel">${esc(fill(T.actFailed, { why: err.message }))}</div>`; });
 }
 
@@ -298,12 +456,12 @@ function collectionHtml() {
     lines.set(s.l, g);
   }
   const started = [...lines.values()].filter((g) => g.have > 0).sort((a, b) => b.have / b.all.length - a.have / a.all.length || b.have - a.have);
-  return `<div class="view-head"><h2>${esc(T.colTitle)}</h2><span class="overline">${esc(fill(T.colOwned, { n: owned.size }))}</span></div>
-    <div class="sets">${started
+  return `<div class="view-head"><h2>${esc(T.colTitle)}</h2><span class="end"><span class="overline">${esc(fill(T.colOwned, { n: owned.size }))}</span>${pagerHtml("collection")}</span></div>
+    <div class="sets" data-paged="collection">${started
       .map((g) => {
         const pct = Math.round((g.have / g.all.length) * 100);
         const sorted = [...g.all].sort((a, b) => Number(owned.has(fold(b.n))) - Number(owned.has(fold(a.n))) || a.n.localeCompare(b.n));
-        return `<section class="set panel" style="--pct:${pct / 100}">
+        return `<section class="set panel" data-peek="${esc(g.line)}" style="--pct:${pct / 100};--n:${g.all.length}">
           <div class="set-head"><span class="name">${esc(g.line)}</span><span class="frac"><b>${g.have}</b>/${g.all.length}</span></div>
           <div class="progress"><i></i></div>
           <div class="tiles">${sorted.map((s) => tile(s, markOf(s, exact, pats), false, owned.has(fold(s.n)) ? "" : "missing")).join("")}</div>
@@ -317,15 +475,15 @@ function shopsHtml(list) {
   const night = state.night;
   const left = (iso) => { const ms = Date.parse(iso) - Date.now(); return `${Math.floor(ms / 86_400_000)}d ${Math.floor((ms % 86_400_000) / 3_600_000)}h`; };
   const nightHtml = night
-    ? `<section class="night panel"><div class="set-head"><span class="name">${esc(T.nightTitle)}</span><span class="overline">${esc(fill(T.nightLeft, { time: left(night.expiresAt) }))}</span></div>
+    ? `<section class="night panel" data-peek="${esc(T.nightTitle)}"><div class="set-head"><span class="name">${esc(T.nightTitle)}</span><span class="overline">${esc(fill(T.nightLeft, { time: left(night.expiresAt) }))}</span></div>
         <div class="tiles">${night.offers.map((o) => { const s = byName.get(fold(o.name)); return s ? tile(s, markOf(s, exactSet(), patterns()), false, "deal", o.discountedVp).replace("</button>", `<span class="off">-${o.percent ?? "?"}%</span></button>`) : ""; }).join("")}</div></section>`
     : "";
   const people = [...list].sort((a, b) => Number(b.self) - Number(a.self) || (a.name ?? "").localeCompare(b.name ?? ""));
-  return `<div class="view-head"><h2>${esc(T.shopsTitle)}</h2></div>${nightHtml}
-    ${people.length ? `<div class="people">${people
-      .map((p) => `<section class="person panel"><div class="set-head"><span class="name">${esc(p.self ? T.shopsYou : (p.name ?? "?"))}</span></div>
+  return `<div class="view-head"><h2>${esc(T.shopsTitle)}</h2>${pagerHtml("shops")}</div>
+    ${people.length || nightHtml ? `<div class="shoplist" data-paged="shops">${nightHtml}${people
+      .map((p) => `<section class="person panel" data-peek="${esc(p.self ? T.shopsYou : (p.name ?? "?"))}"><div class="set-head"><span class="name">${esc(p.self ? T.shopsYou : (p.name ?? "?"))}</span></div>
         <div class="tiles four">${p.offers.map((o) => { const s = byName.get(fold(o.name)); return s ? tile(s, markOf(s, exactSet(), patterns()), markOf(s, exactSet(), patterns()) === "mine" && p.self, "", o.vp) : ""; }).join("")}</div></section>`)
-      .join("")}</div>` : `<div class="view-note panel">${esc(T.shopsNone)}</div>`}`;
+      .join("")}</div>` : ""}${people.length ? "" : `<div class="view-note panel">${esc(T.shopsNone)}</div>`}`;
 }
 
 const PLAYER_COLORS = ["#fab387", "#cba6f7", "#94e2d5", "#f5c2e7", "#89dceb", "#a6e3a1", "#f9e2af", "#eba0ac"];
@@ -358,9 +516,13 @@ function statsHtml(rows) {
   const maxY = Math.max(100, ...series.flatMap((x) => x.pts)) * 1.08;
   const X = (i) => pad + (i / (maxN - 1)) * (W - pad * 2);
   const Y = (v) => H - pad - (v / maxY) * (H - pad * 2);
-  const grid = [0, 100, 200, 300, 400].filter((v) => v < maxY).map((v) => `<line x1="${pad}" x2="${W - pad}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${pad - 8}" y="${Y(v) + 4}" class="gt">${v}</text>`).join("");
-  const lines = series.map(({ p, pts }) => `<polyline points="${pts.map((v, i) => `${X(i)},${Y(v)}`).join(" ")}" style="stroke:${p.color}"/>${pts.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="4" style="fill:${p.color}"><title>${nm(p)} · ${v}</title></circle>`).join("")}`).join("");
-  const chart = `<figure class="chart panel"><figcaption class="overline">${esc(T.statsAcsChart)}</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(T.statsAcsChart)}">${grid}${lines}</svg></figure>`;
+  // The plot stretches to its box (one screen gives it the height the rest leaves): lines and dots
+  // keep their stroke width, and the scale's numbers are HTML beside it, so nothing is distorted.
+  const ticks = [0, 100, 200, 300, 400].filter((v) => v < maxY);
+  const grid = ticks.map((v) => `<line x1="${pad}" x2="${W - pad}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/>`).join("");
+  const labels = ticks.map((v) => `<span class="gt" style="top:${((Y(v) / H) * 100).toFixed(2)}%">${v}</span>`).join("");
+  const lines = series.map(({ p, pts }) => `<polyline points="${pts.map((v, i) => `${X(i)},${Y(v)}`).join(" ")}" style="stroke:${p.color}"/>${pts.map((v, i) => `<path class="dot" d="M${X(i)},${Y(v)}h0" style="stroke:${p.color}"><title>${nm(p)} · ${v}</title></path>`).join("")}`).join("");
+  const chart = `<figure class="chart panel"><figcaption class="overline">${esc(T.statsAcsChart)}</figcaption><div class="plot">${labels}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(T.statsAcsChart)}">${grid}${lines}</svg></div></figure>`;
   const rowsShown = shown.flatMap((p) => p.rows);
   const by = (key) => { const m = new Map(); for (const r of rowsShown) { const g = m.get(r[key]) ?? { k: r[key], n: 0, w: 0, acs: [] }; g.n++; if (r.result === "win") g.w++; g.acs.push(r.acs); m.set(r[key], g); } return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 6); };
   const list2 = (title, groups) => `<section class="panel facts"><div class="overline">${esc(title)}</div>${groups.map((g) => `<div class="fact"><span>${esc(g.k)}</span><span class="bar"><i style="--w:${g.n / groups[0].n}"></i></span><span>${g.n} · ${fmt((g.w / g.n) * 100)}% · ${fmt(avg(g.acs))}</span></div>`).join("")}</section>`;
@@ -406,7 +568,7 @@ function tickReset() {
   const final = left <= 60_000;
   el.classList.toggle("final", final);
   $(".reset .lbl").textContent = resetting ? T.actResetting : T.actReset;
-  $(".reset .time").textContent = resetting ? "0:00" : final ? `0:${two(sec % 60)}` : `${h}:${two(m)}`;
+  $(".reset .time").innerHTML = resetting ? "0<small>s</small>" : final ? `${sec % 60 || 60}<small>s</small>` : h ? `${h}<small>h</small>${two(m)}<small>m</small>` : `${m}<small>m</small>`;
   el.style.setProperty("--left", (left / DAY).toFixed(4));
   // A second at a time in the last minute; the reset itself starts the ritual.
   resetTimer = setTimeout(() => (left <= 1000 && !resetting ? void awaitNewShop() : tickReset()), final ? Math.min(1000, left) : 30_000);
@@ -725,22 +887,26 @@ async function openStage(name, fromImg) {
     <div class="scrim"></div>
     <div class="stage-in">
       <canvas class="aura" aria-hidden="true"></canvas>
-      ${showcase ? `<figure class="showcase"><div class="hero"><img class="hero-img" alt="" src="${esc(s.i ?? "")}"></div></figure>` : `<figure class="reel"><div class="reel-note overline">${esc(T.actLoading)}</div></figure>`}
+      <div class="media">
+        ${showcase ? `<figure class="showcase"><div class="hero"><img class="hero-img" alt="" src="${esc(s.i ?? "")}"></div></figure>` : `<figure class="reel"><div class="reel-note overline">${esc(T.actLoading)}</div></figure>`}
+        <div class="levels" hidden></div>
+      </div>
       <div class="info">
         ${showcase ? "" : `<div class="hero"><img class="hero-img" alt="" src="${esc(s.i ?? "")}"></div>`}
-        <div class="meta"><span class="chip" style="${rc(s)}">${esc(s.r ?? "")}</span><span class="overline">${esc(s.l ? `${s.l} · ${s.w}` : s.w)}</span></div>
         <h2 class="title">${esc(s.n)}</h2>
+        <div class="meta"><span class="chip" style="${rc(s)}">${esc(s.r ?? "")}</span><span class="overline">${esc(s.l ? `${s.l} · ${s.w}` : s.w)}</span></div>
         <div class="acts">
           <button class="want ${mine ? "on" : ""}" data-skin="${esc(s.n)}">${ICON.heart("i")}${roll(mine ? T.stageOn : T.stageAdd)}</button>
           ${owned ? `<span class="flag own big">${esc(T.stageOwned)}</span>` : ""}
         </div>
         <div class="who-has" hidden></div>
-        <div class="levels" hidden></div>
       </div>
       <button class="x" aria-label="${esc(T.stageClose)}">${ICON.close("i")}</button>
     </div>`;
   document.body.append(el);
   document.documentElement.classList.add("staged");
+  // The page under the stage is out of reach while it is open: no focus, no clicks, no reading.
+  app.inert = true;
   const hero = $(".hero-img", el);
   const scrim = $(".scrim", el);
   const info = $(".info", el);
@@ -792,7 +958,7 @@ async function openStage(name, fromImg) {
     const fade = Math.min(1, q) * (1 - Math.min(0.85, Math.max(0, drag.y) / 500));
     scrim.style.opacity = String(fade);
     const rest = Math.max(0, (q - 0.15) / 0.85) * (1 - Math.min(1, Math.max(0, drag.y) / 240));
-    for (const child of info.children) if (!child.classList.contains("hero")) { child.style.opacity = String(rest); child.style.transform = `translateY(${(1 - Math.min(1, q)) * 24}px)`; }
+    for (const child of [...info.children, $(".levels", el)]) if (!child.classList.contains("hero")) { child.style.opacity = String(rest); child.style.transform = `translateY(${(1 - Math.min(1, q)) * 24}px)`; }
     if (!showcase) {
       reelEl.style.opacity = String(rest);
       reelEl.style.transform = `translateY(${(1 - Math.min(1, q)) * 32}px) scale(${0.97 + 0.03 * Math.min(1, q)})`;
@@ -955,7 +1121,7 @@ async function openStage(name, fromImg) {
     start = null;
     // A still press outside the stage's content is a click outside: close.
     const still = downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6;
-    if (still && !downOn?.closest(".info > *, .reel")) return void close(0);
+    if (still && !downOn?.closest(".info > *, .reel, .levels")) return void close(0);
     const a = hist[0], b = hist[hist.length - 1];
     const vy = a && b && b.t > a.t ? ((b.y - a.y) / (b.t - a.t)) * 1000 : 0;
     const projected = drag.y + (vy / 1000) * (0.998 / (1 - 0.998));
@@ -995,6 +1161,7 @@ async function openStage(name, fromImg) {
     }
     if (stage === api_) stage = null;
     document.documentElement.classList.remove("staged");
+    app.inert = false;
     void light(null);
     // Land where the picture rests now: re-measured, and found again if the board was redrawn.
     const home = homeImg();

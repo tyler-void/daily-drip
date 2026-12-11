@@ -82,7 +82,7 @@ const PAGE_STRINGS = [
   "actRemoved", "actNotLinked", "actRecapsOff",
   "actResetting",
   "stagePlay", "stageSize", "stageSound", "stageMute",
-  "stageAdd", "stageOn", "stageInShops", "stageYou", "stageOwned", "stageLevels", "stageLevel", "stageBase", "stageNoVideo", "stageClose",
+  "stageAdd", "stageOn", "stageInShops", "stageYou", "stageOwned", "stageLevels", "stageLevel", "stageBase", "stageNoVideo", "stageClose", "pagePrev", "pageNext",
   "navWishlist", "navCollection", "navShops", "navStats", "navSettings", "colTitle", "colOwned", "colNone", "colOwnedMark", "shopsTitle", "shopsNone", "shopsYou", "nightTitle", "nightLeft", "statsTitle", "statsNone", "statsEveryone", "statsMatches", "statsWin", "statsAcs", "statsKd", "statsHs", "statsAcsChart", "statsAgents", "statsMaps", "setTitle", "setRecaps", "setRecapsHint", "setOn", "setOff", "setTrigger", "setPresence", "setPoll", "setLeave", "setNotOnRoster", "setJoin", "setDead", "setLinked",
 ] as const satisfies readonly (keyof Strings)[];
 
