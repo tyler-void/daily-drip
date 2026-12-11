@@ -15,6 +15,7 @@ import type { UserShop } from "./commands.ts";
 import type { MatchRow } from "./matchLog.ts";
 import type { ShopSnapshot } from "./shop.ts";
 import { agentBoard } from "./agents.ts";
+import type { Flick } from "./flick.ts";
 import type { HelpPage } from "./help.ts";
 import { log } from "./log.ts";
 import { S, type Strings } from "./strings.ts";
@@ -42,6 +43,8 @@ export interface WebDeps {
   /** Recap settings: this person's state, and the panel's actions by name. */
   /** How it works, for the settings page (src/help.ts helpPage). */
   help?: (userId: string) => HelpPage;
+  /** The countdown box's reaction game: each player's best round today and the crew's. */
+  flick?: Flick;
   settings: {
     get: (userId: string) => { recap: { enabled: boolean; trigger: string; tier: string } | null; recapsOn: boolean; dead: boolean };
     act: (userId: string, action: "on" | "off" | "presence" | "poll" | "leave") => Promise<string>;
@@ -86,7 +89,7 @@ const PAGE_STRINGS = [
   "actTitle", "actSearch", "actNoMatch", "actWatch", "actWatchCount", "actFull", "actLoading", "actOutside", "actExpired",
   "actFailed", "actResults", "actMoreResults", "actToday", "actNoToday", "actReset", "actHours", "actMinutes", "actSeconds", "actResetLeft", "actSuggest", "actRarest", "actRemove", "wishInShop", "actAdded",
   "actRemoved", "actNotLinked", "actRecapsOff",
-  "actResetting",
+  "actResetting", "flickPlay", "flickWait", "flickEarly", "flickRound", "flickResult", "flickBest", "flickCrew",
   "stagePlay", "stageSize", "stageSound", "stageMute",
   "stageAdd", "stageOn", "stageInShops", "stageYou", "stageOwned", "stageLevels", "stageLevel", "stageBase", "stageNoVideo", "stageClose", "pagePrev", "pageNext",
   "navWishlist", "navCollection", "navShops", "navStats", "navAgents", "navSettings", "agTitle", "agTop", "agOwned", "agOwnedGuess", "agGames", "agWin", "agKd", "agAcs", "agHs", "agAdr", "agKills", "agAssists", "agWins", "agBestMap", "agForm", "agNoGames", "agFlex", "agDrag", "colTitle", "colOwned", "colNone", "colOwnedMark", "shopsTitle", "shopsNone", "shopsYou", "nightTitle", "nightLeft", "statsTitle", "statsNone", "statsEveryone", "statsMatches", "statsWin", "statsAcs", "statsKd", "statsHs", "statsAcsChart", "statsAgents", "statsMaps", "setTitle", "setRecaps", "setRecapsHint", "setOn", "setOff", "setTrigger", "setPresence", "setPoll", "setLeave", "setNotOnRoster", "setJoin", "setDead", "setLinked",
@@ -229,6 +232,7 @@ export function createWeb(deps: WebDeps): Web {
         return new Response(html.replace('src="/app.js"', `src="/app.js?v=${v}"`), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache", ...SECURITY_HEADERS } });
       }
       if (req.method === "GET" && path === "/aura-worker.js") return await file(join(deps.webDir, "aura-worker.js"), "text/javascript; charset=utf-8", "no-cache");
+      if (req.method === "GET" && path === "/rogue-worker.js") return await file(join(deps.webDir, "rogue-worker.js"), "text/javascript; charset=utf-8", "no-cache");
       if (req.method === "GET" && path === "/app.js") {
         const versioned = new URL(req.url).searchParams.has("v");
         return await file(join(deps.webDir, "app.js"), "text/javascript; charset=utf-8", versioned ? "public, max-age=31536000, immutable" : "no-cache");
@@ -273,6 +277,14 @@ export function createWeb(deps: WebDeps): Web {
         }
         if (path === "/api/settings" && req.method === "GET") return json(deps.settings.get(userId));
         if (path === "/api/help" && req.method === "GET") return deps.help ? json(deps.help(userId)) : new Response("not found", { status: 404 });
+        if (path === "/api/flick" && deps.flick) {
+          if (req.method === "GET") return json(deps.flick.view(userId));
+          if (req.method === "POST") {
+            const body = (await req.json().catch(() => null)) as { ms?: unknown } | null;
+            const view = deps.flick.submit(userId, body?.ms);
+            return view ? json(view) : json({ error: "refused" }, 400);
+          }
+        }
         if (path === "/api/settings" && req.method === "POST") {
           const body = (await req.json().catch(() => null)) as { action?: unknown } | null;
           const action = body?.action;

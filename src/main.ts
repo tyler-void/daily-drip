@@ -4,6 +4,7 @@
 // account (spec: Accounts).
 // With RECAP=on, match recaps are posted after games (Match Recap Spec).
 
+import { makeFlick } from "./flick.ts";
 import { helpPage } from "./help.ts";
 import { readFile } from "node:fs/promises";
 import { ensureOwner, type LinkedAccount, members, removeMember } from "./accounts.ts";
@@ -337,6 +338,10 @@ const web =
           const s = standing(userId);
           return s.kind === "none" ? null : s.puuid;
         },
+        flick: makeFlick((userId) => {
+          const user = client.users.cache.get(userId);
+          return user?.globalName ?? user?.username ?? null;
+        }),
         help: (userId) =>
           helpPage(commandDeps.help?.() ?? { linking: false, recaps: false, shopChannelId: config.DISCORD_CHANNEL_ID, recapChannelId: config.DISCORD_CHANNEL_ID }, { isOwner: userId === config.DISCORD_OWNER_ID, now: Date.now() }, (id) => {
             const channel = client.channels.cache.get(id);

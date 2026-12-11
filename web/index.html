@@ -67,6 +67,8 @@ html.lit-strong .stage .scrim::after { opacity: .55; }
 /* The Halo is one small canvas (an eighth of the screen, scaled up), drawn about 15 times a second
    by the page; the lights drift over 18s, so that rate reads the same at a fraction of the GPU cost. */
 .halo-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* The thing in the walls (rogue-worker.js): drawn over the halo, under the grain, behind every panel. */
+.rogue-canvas { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; }
 .halo::after { content: ""; position: absolute; inset: 0; z-index: 2; background: var(--grain-alpha); opacity: .16; }
 .grain { position: fixed; inset: 0; z-index: var(--z-grain); pointer-events: none; opacity: .05; background: var(--grain-alpha); }
 @keyframes boil { 0%, 100% { transform: translate(0, 0); } 17% { transform: translate(-70px, 40px); } 33% { transform: translate(50px, -60px); } 50% { transform: translate(-30px, 80px); } 67% { transform: translate(80px, 20px); } 83% { transform: translate(-60px, -40px); } }
@@ -180,6 +182,17 @@ h1 { margin: 0; font: 800 clamp(40px, 3.4vw, 80px)/.9 "Bricolage Grotesque", Gei
 /* The countdown: hours, minutes and seconds in squared cells, and the day as 24 squares. */
 .reset { padding: 20px 22px 22px; display: grid; gap: 14px; }
 .reset .lbl { font: 600 11px/16px "Geist Mono", monospace; letter-spacing: .06em; color: var(--ink-muted); }
+/* Flick, the reaction game (app.js): its score line and its button share the label's row. While a round
+   is on, the strip is its board: every square dark, then one lit in spark teal to be hit. */
+.reset-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.flick-out { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11px/16px "Geist Mono", monospace; letter-spacing: .06em; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.flick-go { flex: none; min-width: 64px; padding: 4px 10px; border: 0; background: var(--ground-deep); box-shadow: inset 0 0 0 1px var(--line); font: 600 11px/16px "Geist Mono", monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); cursor: pointer; transition: box-shadow var(--dur-hover) var(--ease-out-expo), color var(--dur-hover) var(--ease-out-expo); }
+.flick-go:hover { box-shadow: inset 0 0 0 1px var(--spark); color: var(--spark); }
+.flick-go:focus-visible { outline: 2px solid var(--spark); outline-offset: 2px; }
+.reset.flicking .flick-out { color: var(--ink); }
+.reset.flicking .day .fx { display: none; }
+.reset.flicking .day > i { cursor: crosshair; }
+.reset.flicking .day > i.target { background: var(--spark); box-shadow: none; }
 .reset .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .clock { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
 .clock .unit { display: grid; gap: 8px; padding: 14px 16px 12px; background: var(--ground-deep); box-shadow: inset 0 0 0 1px var(--line); }
@@ -639,25 +652,25 @@ html.lite .slot.hit, html.lite .tile.hit { translate: none; }
 .reset.final .day > i.now::after { transform: none; }
 .reset.final .day > i.now { animation: beat 1s steps(2, jump-none) infinite; }
 @keyframes beat { 50% { opacity: .35; } }
-/* The dramatic part: a glow at the burning edge (where the lit time ends), sparks thrown off it, and a
-   shine sweeping along the lit hours. Transform and opacity only, so it stays light on any GPU; still in
-   light mode and with reduced motion. */
+/* The burning edge: the draining hour sheds chips of itself up and back over the spent hours, and a warm
+   light under the grid shows through the gaps where the lit time ends, so it never muddies the squares.
+   Chips are a share of a cell, so they read from a phone to an ultrawide. Transform and opacity only. */
+.day { isolation: isolate; }
 .day .fx { position: absolute; inset: 0; pointer-events: none; }
 .day .lane { position: absolute; top: 0; bottom: 0; left: 0; width: calc((100% - 23 * var(--g)) / 24 * var(--hours, 0) + var(--g) * var(--whole, 0)); overflow: hidden; }
 .day .sweep { position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: linear-gradient(90deg, transparent, #ffffff59 45%, #ffffff59 55%, transparent); transform: translateX(-100%); }
-.day .edge { position: absolute; top: 50%; left: calc((100% - 23 * var(--g)) / 24 * var(--hours, 0) + var(--g) * var(--whole, 0)); width: 0; height: 0; }
-/* The heat trail: the last few lit squares burn brighter toward the edge. */
-.day .trail { position: absolute; right: 0; top: -9px; width: 72px; height: 18px; background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--halo-2) 70%, white)); opacity: .55; animation: aura 1.2s ease-in-out infinite alternate; }
-.day .glow { position: absolute; left: -36px; top: -36px; width: 72px; height: 72px; border-radius: 50%; background: radial-gradient(circle, color-mix(in oklab, var(--halo-2) 85%, white) 0, color-mix(in oklab, var(--halo-1) 60%, transparent) 30%, transparent 70%); animation: aura 1.8s ease-in-out infinite alternate; }
-@keyframes aura { from { opacity: .55; transform: scale(.8); } to { opacity: 1; transform: scale(1.25); } }
-.day .spark { position: absolute; left: calc(var(--z) / -2); top: calc(var(--z) / -2); width: var(--z); height: var(--z); background: color-mix(in oklab, var(--halo-2) 50%, white); box-shadow: 0 0 8px 1px var(--halo-1); opacity: 0; animation: spark var(--t) var(--dl) ease-out infinite; }
-@keyframes spark { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.2); } }
-.reset.final .day .spark { animation-duration: calc(var(--t) / 2); }
-.reset.final .day .glow { animation-duration: .5s; }
+.day .edge { position: absolute; top: 0; height: 100%; width: calc((100% - 23 * var(--g)) / 24); left: calc((100% - 23 * var(--g)) / 24 * var(--hours, 0) + var(--g) * var(--whole, 0)); --hour: color-mix(in oklab, var(--halo-1) calc((1 - var(--whole, 0) / 23) * 100%), var(--halo-2)); }
+.day .heat { position: absolute; z-index: -1; left: -250%; width: 400%; top: -70%; height: 240%; background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--halo-1) 50%, transparent) 35%, color-mix(in oklab, var(--halo-2) 75%, white) 62.5%, color-mix(in oklab, var(--halo-2) 30%, transparent) 75%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 38%, #000 62%, transparent); mask-image: linear-gradient(transparent, #000 38%, #000 62%, transparent); transform-origin: 62.5% 50%; animation: heat 1.8s ease-in-out infinite alternate; }
+@keyframes heat { from { opacity: .5; transform: scaleY(.75); } to { opacity: 1; transform: scaleY(1.15); } }
+.day .chip { position: absolute; left: 0; top: var(--y); width: clamp(4px, 38%, 12px); aspect-ratio: 1; background: var(--hour); box-shadow: inset 0 1px 0 #ffffff59; opacity: 0; animation: shed var(--t) var(--dl) cubic-bezier(.2, .7, .3, 1) infinite; }
+.day .chip.hot { width: clamp(2px, 22%, 7px); background: color-mix(in oklab, var(--halo-2) 35%, white); box-shadow: none; }
+@keyframes shed { 0% { opacity: 0; transform: translate(-60%, 0) scale(1); } 8%, 55% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.35); } }
+.reset.final .day .chip { animation-duration: calc(var(--t) / 2); }
+.reset.final .day .heat { animation-duration: .5s; }
 .day.spent .fx { display: none; }
-html.lite .day .spark, html.lite .day .sweep, html.lite .day .trail { display: none; }
-html.lite .day .glow { animation: none; }
-@media (prefers-reduced-motion: reduce) { .day .spark, .day .sweep { display: none; } .day .glow, .day .trail { animation: none; } }
+html.lite .day .chip, html.lite .day .sweep { display: none; }
+html.lite .day .heat { animation: none; opacity: .85; }
+@media (prefers-reduced-motion: reduce) { .day .chip, .day .sweep { display: none; } .day .heat { animation: none; opacity: .85; } }
 @media (prefers-reduced-motion: reduce) { .reset.final .day > i.now { animation: none; } }
 #today.pre-deal .tile { opacity: 0; animation: none; }
 #today.dim .tile { opacity: .28; filter: grayscale(1); transition: opacity var(--dur-slide) var(--ease-out-expo), filter var(--dur-slide) var(--ease-out-expo); }
@@ -706,14 +719,33 @@ html.lite .day .glow { animation: none; }
 .ag-name { font: 800 clamp(40px, 4.2vw, 76px)/.88 "Bricolage Grotesque", sans-serif; letter-spacing: -.035em; text-transform: uppercase; text-shadow: 0 4px 30px #11111bcc; }
 .ag-line { font: 600 11px/16px "Geist Mono", monospace; letter-spacing: .08em; color: var(--ink-muted); }
 .ag-bar { height: 4px; background: #cdd6f422; }
-.ag-bar i { display: block; height: 100%; transform-origin: left center; transform: scaleX(var(--w, 0)); background: linear-gradient(90deg, var(--halo-1), var(--halo-2)); animation: fill-bar 900ms 300ms var(--ease-out-expo) both; }
+.ag-bar i { display: block; height: 100%; transform-origin: left center; transform: scaleX(var(--w, 0)); background: linear-gradient(90deg, var(--h3, var(--halo-1)), var(--h1, var(--halo-2)) 55%, var(--h2, var(--halo-2))); animation: fill-bar 900ms 300ms var(--ease-out-expo) both; }
 @keyframes fill-bar { from { transform: scaleX(0); } }
 /* The pointer's light, and a foil that shifts with the tilt. */
-.ag-sheen, .ag-foil { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity var(--dur-hover) var(--ease-out-expo); }
-.ag-sheen { background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), #ffffff26, transparent 65%); }
-.ag-foil { mix-blend-mode: color-dodge; background: linear-gradient(calc(110deg + var(--px, 0) * 40deg), transparent 30%, var(--halo-1) 42%, var(--halo-2) 50%, var(--spark) 58%, transparent 70%) calc(50% + var(--px, 0) * 40%) calc(50% + var(--py, 0) * 40%) / 250% 250%; }
-.ag-card.live .ag-sheen { opacity: 1; }
-.ag-card.live .ag-foil { opacity: .3; }
+/* The coating: a motif drawn for this agent (agentCoat in app.js), behind the portrait and over the name art,
+   in the agent's colours lifted toward white. At rest a blind print, barely there; held, it lights up in a pool
+   that follows the pointer while the colour runs through it with the tilt. Per frame only the mask and
+   background positions move. */
+.ag-holo { position: absolute; inset: 0; z-index: -2; pointer-events: none; mix-blend-mode: screen; opacity: .38;
+  background: linear-gradient(115deg, var(--h1), var(--h2) 28%, #fff 42%, var(--h3) 58%, var(--h2) 78%, var(--h1)) calc(50% - var(--px, 0) * 45%) calc(50% - var(--py, 0) * 30%) / 300% 300%;
+  -webkit-mask-image: var(--coat), linear-gradient(#000 0 0); mask-image: var(--coat), linear-gradient(#000 0 0);
+  -webkit-mask-size: var(--coat-size), 100% 100%; mask-size: var(--coat-size), 100% 100%;
+  -webkit-mask-repeat: repeat, no-repeat; mask-repeat: repeat, no-repeat;
+  -webkit-mask-position: calc(var(--px, 0) * -14px) calc(var(--py, 0) * -10px), 0 0; mask-position: calc(var(--px, 0) * -14px) calc(var(--py, 0) * -10px), 0 0;
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+  transition: opacity 520ms var(--ease-out-expo); }
+/* Held: the second mask layer becomes a pool of light at the pointer (twice the card's size, so its position
+   alone puts the centre under the pointer), with a floor at the rest level. */
+.ag-card.live .ag-holo { opacity: 1;
+  -webkit-mask-image: var(--coat), radial-gradient(22% 20% at 50% 50%, #000, #000b 45%, #0006); mask-image: var(--coat), radial-gradient(22% 20% at 50% 50%, #000, #000b 45%, #0006);
+  -webkit-mask-size: var(--coat-size), 200% 200%; mask-size: var(--coat-size), 200% 200%;
+  -webkit-mask-position: calc(var(--px, 0) * -14px) calc(var(--py, 0) * -10px), calc(50% - var(--px, 0) * 50%) calc(50% - var(--py, 0) * 50%); mask-position: calc(var(--px, 0) * -14px) calc(var(--py, 0) * -10px), calc(50% - var(--px, 0) * 50%) calc(50% - var(--py, 0) * 50%); }
+/* Over everything: a broad, faint band of light on the laminate, and the 1px edge catching it. */
+.ag-sheen, .ag-rim { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 420ms var(--ease-out-expo); }
+.ag-sheen { mix-blend-mode: screen; background: linear-gradient(115deg, transparent 36%, color-mix(in oklab, var(--h3) 14%, transparent) 44%, color-mix(in oklab, var(--h1) 30%, transparent) 50%, color-mix(in oklab, var(--h2) 14%, transparent) 56%, transparent 64%) calc(50% - var(--px, 0) * 50%) 50% / 250% 100% no-repeat; }
+.ag-rim { padding: 1px; background: linear-gradient(115deg, transparent 35%, var(--h1) 50%, transparent 65%) calc(50% - var(--px, 0) * 50%) calc(50% - var(--py, 0) * 50%) / 200% 200% no-repeat;
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.ag-card.live .ag-sheen, .ag-card.live .ag-rim { opacity: 1; }
 /* The numbers. */
 .ag-stats { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
 .ag-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -773,11 +805,32 @@ html.lite .day .glow { animation: none; }
 }
 html.lite .fx-p { display: none; }
 @media (min-width: 1200px) and (min-height: 600px) {
-  .agents-view .agents { flex: 1; height: auto; min-height: 0; }
+  /* One row as tall as the room left, so the roster measures the screen, not its own contents. */
+  .agents-view .agents { flex: 1; height: auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
   .agents-view .ag-card { min-height: 0; }
-  .ag-list { flex: 1; overflow: hidden; align-content: start; }
+  .ag-list { flex: 1; overflow: hidden; align-content: center; justify-content: center; }
 }
 .ag-roster .set-head { align-items: center; }
+/* The collection's wiring (drawWires): cables behind the panels, showing in the gaps, to a bus at the bottom. */
+.collection-view { position: relative; }
+.collection-view .sets { position: relative; z-index: 1; }
+.wires { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; overflow: visible; }
+.wires path { fill: none; stroke-linecap: square; stroke-linejoin: miter; }
+.wires .wire { stroke: var(--line); stroke-width: 2; }
+.wires .bus { stroke: var(--line); stroke-width: 4; }
+.wires .on { stroke: color-mix(in oklab, var(--halo-1) 70%, var(--halo-2)); }
+.wires .current { stroke: color-mix(in oklab, var(--halo-2) 50%, white); stroke-width: 2; stroke-dasharray: 6 26; animation: current 1.1s linear infinite; }
+.wires .bus.on + .current { stroke-width: 3; }
+.wires .joint { fill: var(--line-strong); }
+.wires .joint.on { fill: var(--halo-1); }
+@keyframes current { to { stroke-dashoffset: -32; } }
+html.lite .wires .current { animation: none; stroke-dasharray: none; opacity: .5; }
+@media (prefers-reduced-motion: reduce) { .wires .current { animation: none; stroke-dasharray: none; opacity: .5; } }
+.terminal { position: absolute; z-index: 1; transform: translateY(-50%); padding: 4px 10px; background: var(--ground-deep); box-shadow: inset 0 0 0 1px var(--line); font: 600 11px/16px "Geist Mono", monospace; letter-spacing: .06em; color: var(--ink-muted); }
+.terminal b { font-weight: 800; color: var(--ink); }
+.terminal.on { box-shadow: inset 0 0 0 1px var(--halo-1); }
+.terminal.on b { color: var(--halo-1); }
+@media (min-width: 1200px) and (min-height: 600px) { .collection-view .sets { padding-bottom: 32px; } }
 .center .panel { max-width: 460px; padding: 22px 24px; color: var(--ink-muted); text-align: center; }
 
 @media (max-width: 1199px) {
@@ -820,7 +873,7 @@ html.lite .fx-p { display: none; }
 </style>
 </head>
 <body>
-<div class="halo" aria-hidden="true"><canvas class="halo-canvas"></canvas></div>
+<div class="halo" aria-hidden="true"><canvas class="halo-canvas"></canvas><canvas class="rogue-canvas"></canvas></div>
 <div class="grain" aria-hidden="true"></div>
 <div id="app" class="center"></div>
 <div id="toast" class="toast" role="status"></div>

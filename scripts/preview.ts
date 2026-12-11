@@ -11,6 +11,7 @@ import { buildCatalogEntries, buildNames } from "../src/catalog.ts";
 import { serveHttp } from "../src/http.ts";
 import { createPalettes } from "../src/palette.ts";
 import { createWeb, makeToken, webKey, webSkins } from "../src/web.ts";
+import { makeFlick } from "../src/flick.ts";
 import { helpPage } from "../src/help.ts";
 
 const PORT = Number(process.env.PREVIEW_PORT ?? 8765);
@@ -27,7 +28,7 @@ const nextReset = () => new Date(Math.ceil(Date.now() / 86_400_000) * 86_400_000
 const snapshot = (names = ["Prime Vandal", "Reaver Operator", "Glitchpop Odin", "Sovereign Ghost"]) => ({
   fetchedAt: "", expiresAt: nextReset(), hash: "", offers: names.map(offer),
   night: { expiresAt: new Date(Date.now() + 5 * 86_400_000).toISOString(), offers: ["Oni Phantom", "Elderflame Frenzy", "Ion Sheriff", "Reaver Knife", "RGX 11z Pro Vandal", "Prime Spectre"].map((n, i) => ({ ...offer(n), discountedVp: 900 + i * 111, percent: 20 + i * 7 })) },
-  owned: ["Reaver Vandal", "Reaver Sheriff", "Reaver Ghost", "Reaver Operator", "Prime Classic", "Prime Guardian", "Elderflame Frenzy", "Ion Phantom", "Ion Marshal", "Glitchpop Frenzy", "Oni Shorty", "Oni Phantom", "Champions 2025 Vandal"],
+  owned: ["Reaver Vandal", "Reaver Sheriff", "Reaver Ghost", "Reaver Operator", "Prime Classic", "Prime Guardian", "Elderflame Frenzy", "Ion Phantom", "Ion Marshal", "Glitchpop Frenzy", "Oni Shorty", "Oni Phantom", "Champions 2025 Vandal", "Champions 2025 Butterfly Knife"],
 });
 const friends = [["123456789012345678", "you#0001"], ["2", "Friend A#0002"], ["3", "Friend B#0003"], ["4", "Friend C#0004"]] as const;
 const friendShops = [["Prime Vandal", "Reaver Operator", "Glitchpop Odin", "Sovereign Ghost"], ["Ion Sheriff", "Elderflame Judge", "Oni Bulldog", "Prime Spectre"], ["Reaver Karambit", "Glitchpop Classic", "RGX 11z Pro Firefly", "Ion Operator"], ["Champions 2025 Vandal", "Oni Phantom", "Prime Axe", "Elderflame Frenzy"]];
@@ -53,6 +54,7 @@ const web = createWeb({
   matches: async () => matches as never,
   // "you" are the first player in the fake match log, so the agents page has your numbers.
   puuidOf: () => "p0",
+  flick: makeFlick(() => "Kang"),
   help: () => helpPage({ linking: true, recaps: true, shopChannelId: "1", recapChannelId: "2" }, { isOwner: true, now: Date.now() }, (id) => (id === "1" ? "daily-shop" : "match-recaps")),
   settings: {
     get: () => ({ recap, recapsOn: true, dead: false }),
