@@ -122,3 +122,23 @@ test("an empty wishlist says how to add one", () => {
 test("the list marks entries that are in today's shop", () => {
   expect(listText(["Reaver", "Prime Vandal"], snapshot("2026-11-24T00:00:00.000Z", ["Reaver Vandal"]).offers)).toBe("**Your wishlist** (2/25)\n- Reaver: **in today's shop** (Reaver Vandal)\n- Prime Vandal");
 });
+
+describe("shopFor on a test bot without an owner shop", () => {
+  const memberShop = { currentSnapshot: () => null, runShop: async () => { throw new Error("x"); }, getWishlist: () => [], setWishlist: async () => {} };
+  const deps = (ownerShop: boolean | undefined, linked: boolean) =>
+    ({ ownerId: "1", ownerShop, members: { shopFor: (id: string) => (linked && id === "1" ? memberShop : null) } }) as unknown as CommandDeps;
+
+  test("the owner's shop is the owner's own account while the owner shop is on", async () => {
+    const { shopFor } = await import("../src/commands.ts");
+    const d = deps(true, true);
+    expect(shopFor("1", d)).toBe(d);
+    const legacy = deps(undefined, true);
+    expect(shopFor("1", legacy)).toBe(legacy);
+  });
+
+  test("with it off, the owner is served like a member: their linked shop, or none until they link", async () => {
+    const { shopFor } = await import("../src/commands.ts");
+    expect(shopFor("1", deps(false, true))).toBe(memberShop);
+    expect(shopFor("1", deps(false, false))).toBeNull();
+  });
+});
