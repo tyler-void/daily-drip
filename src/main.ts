@@ -203,6 +203,7 @@ const commandDeps: CommandDeps = {
   currentSnapshot: () => withLinks(state.snapshot, catalog),
   runShop: () =>
     withLock(async () => {
+      if (config.OWNER_SHOP === "off") throw new Error("this bot runs without an owner shop (OWNER_SHOP=off): link a Riot account to test shops");
       const snapshot = await fetchShop(shopDeps);
       await reloadSkinList();
       return snapshot;
@@ -248,7 +249,8 @@ const scheduler = createScheduler({
       }
     : undefined,
 });
-scheduler.start();
+// A test bot (OWNER_SHOP=off) has no owner cookie: nothing to run for the owner (spec: Environments).
+if (config.OWNER_SHOP === "on") scheduler.start();
 
 const memberScheduler = memberDeps
   ? createMemberScheduler({
@@ -553,6 +555,8 @@ function startRecaps() {
 }
 
 log.info("running; press Ctrl+C to stop", {
+  version: config.DEPLOY_SHA?.slice(0, 7) ?? "local",
+  ownerShop: config.OWNER_SHOP,
   linking: memberDeps ? "on" : "off (no TOKEN_KEY)",
   web: web ? `on (port ${config.WEB_PORT})` : "off",
   members: members(state.accounts).length,

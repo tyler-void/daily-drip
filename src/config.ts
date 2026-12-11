@@ -10,6 +10,10 @@ const schema = z.object({
   DISCORD_CHANNEL_ID: snowflake,
   DISCORD_OWNER_ID: snowflake,
   RIOT_COOKIE_FILE: z.string().default("config/riot-cookie"),
+  // "off": no owner shop and no cookie, for a test bot (spec: Environments). Members still link and are served.
+  OWNER_SHOP: z.enum(["on", "off"]).default("on"),
+  // The commit this build came from, set by the deploy; logged at start so testers can tell what runs.
+  DEPLOY_SHA: z.string().regex(/^[0-9a-f]{7,40}$/, "a git commit hash").optional(),
   RIOT_SHARD: z.string().regex(/^[a-z]+$/, "lowercase letters only, e.g. ap").optional(),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
   HEALTHCHECK_URL: z.url().optional(),

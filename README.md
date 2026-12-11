@@ -50,7 +50,7 @@ On the server, in the folder that holds `compose.yaml`:
 2. `config/riot-cookie` (mode 600, in a `config/` folder of mode 700 owned by uid 1000): the cookie from step 3 above. Sign in again for it; do not reuse a cookie that another copy of the bot is using, because Riot rotates it on every use and one copy would lose its session.
 3. `docker compose up -d --build`, then `docker compose logs -f`: expect "connected to Discord", then "shop posted".
 
-From another machine, `DEPLOY_HOST=<ssh name> scripts/deploy.sh` copies the code over SSH, builds the image on the server and restarts the container. It never touches the server's `.env` or `config/`.
+From another machine, `DEPLOY_HOST=<ssh name> scripts/deploy.sh` copies the code over SSH, builds the image on the server and restarts the container. It never touches the server's `.env` or `config/`. With the server's deploy timer installed (`scripts/autodeploy.sh`, see the spec's Environments section), merging into `main` or `dev` deploys by itself once CI passes.
 
 To replace the cookie later, overwrite `config/riot-cookie`; the bot notices within a minute. To change a variable, edit `.env` and run `docker compose up -d` again.
 

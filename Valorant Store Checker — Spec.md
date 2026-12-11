@@ -330,6 +330,27 @@ daily-drip/
 
 Deploy from the dev machine with `DEPLOY_HOST=<server> scripts/deploy.sh`: it copies `src/` and the build files to `~/daily-drip` with `rsync -rlt`, builds the image on the server and runs `docker compose up -d`. It never touches the server's `.env`, `config/` or the data volume, and it starts nothing until `.env` and `config/riot-cookie` exist. The server needs no GitHub access.
 
+## Environments
+
+Two bots run from one repo (since 2026-12-11), each on its own Discord bot token and never on the same Riot cookie: one cookie or one token driving two processes splits the cookie's rotation, and both would answer the slash commands.
+
+| | prod | dev (the test bot) |
+| --- | --- | --- |
+| Branch | `main` | `dev` |
+| Folder on `home-server` | `~/daily-drip` | `~/daily-drip-dev` |
+| Discord | the real bot, the shop channel | its own application and token, a test channel |
+| Owner shop | on (the owner's cookie) | off (`OWNER_SHOP=off`, no cookie); testers link their own Riot account |
+| Web | `drip.` | `drip-dev.` |
+| Compose names | the defaults | `COMPOSE_PROJECT_NAME`, `CONTAINER_NAME`, `IMAGE_TAG=dev` in its `.env` |
+
+**Flow.** Work happens on a feature branch, then a pull request into `dev`; the dev bot runs it for testers; a pull request from `dev` into `main` releases it. Both branches accept changes only through a pull request whose CI passed (GitHub rulesets: no direct push, no force push, no deletion).
+
+**CI** (`.github/workflows/ci.yml`) runs on GitHub's runners for every pull request into `dev` or `main` and every push to them: `bun install --frozen-lockfile`, `bun run typecheck`, `bun test`. The check is named `test`.
+
+**CD is pulled, not pushed** (`scripts/autodeploy.sh`, a systemd user timer every minute on `home-server`). The repo is public, and GitHub advises against self-hosted runners on public repositories: a fork's pull request could run its code on the server. So nothing reaches into the server and no secret is stored in GitHub. Each minute the script reads the tips of `main` and `dev`; when one moved and the `test` check passed on that exact commit (GitHub's public API), it copies that commit's files into the folder, builds the folder's image, restarts its container with `DEPLOY_SHA` set, and waits up to two minutes for the bot to log `running`. If it doesn't, the previous image (`daily-drip:<tag>-prev`) is put back. A failed CI or build is recorded and not retried until the branch moves. `touch ~/<folder>/.autodeploy-off` pauses one environment; `scripts/deploy.sh` remains the manual way. The deployer is installed as a reviewed copy outside the repo, so a merge cannot change it.
+
+The bot logs its commit at start (`version`), so a tester can tell which build answers.
+
 ## Acceptance criteria
 
 The MVP is done when every box below is ticked on `home-server`, with the real account.

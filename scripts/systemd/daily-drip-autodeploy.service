@@ -1,0 +1,12 @@
+# Deploys main (prod) and dev (the test bot) when their CI passes: scripts/autodeploy.sh.
+# Install: cp to ~/.config/systemd/user/, with the timer; loginctl enable-linger so it runs logged out.
+[Unit]
+Description=daily-drip: deploy main and dev when CI passes
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/daily-drip-autodeploy
+TimeoutStartSec=15min
+Nice=5
