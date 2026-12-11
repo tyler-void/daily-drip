@@ -351,6 +351,8 @@ Two bots run from one repo (since 2026-12-11), each on its own Discord bot token
 
 **CD is pulled, not pushed** (`scripts/autodeploy.sh`, a systemd user timer every minute on `home-server`). The repo is public, and GitHub advises against self-hosted runners on public repositories: a fork's pull request could run its code on the server. So nothing reaches into the server and no secret is stored in GitHub. Each minute the script reads the tips of `main` and `dev`; when one moved and the `test` check passed on that exact commit (GitHub's public API), it copies that commit's files into the folder, builds the folder's image, restarts its container with `DEPLOY_SHA` set, and waits up to two minutes for the bot to log `running`. If it doesn't, the previous image (`daily-drip:<tag>-prev`) is put back. A failed CI or build is recorded and not retried until the branch moves. `touch ~/<folder>/.autodeploy-off` pauses one environment; `scripts/deploy.sh` remains the manual way. The deployer is installed as a reviewed copy outside the repo, so a merge cannot change it.
 
+With `OWNER_SHOP=off` the owner has no shop of their own: they keep the admin role (`DISCORD_OWNER_ID`) but link their Riot account like anyone else, and their registry entry is a member's.
+
 The bot logs its commit at start (`version`), so a tester can tell which build answers.
 
 ## Acceptance criteria

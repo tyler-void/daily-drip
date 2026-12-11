@@ -122,8 +122,16 @@ try {
 }
 
 // The owner is always in the account registry. The username lookup is best-effort.
+// On a test bot (OWNER_SHOP=off) the owner has no shop of their own: they keep the admin role but
+// link their Riot account like anyone else, so their registry entry is a member's, not the owner's.
+const ownerShop = config.OWNER_SHOP === "on";
 const ownerUser = await client.users.fetch(config.DISCORD_OWNER_ID).catch(() => null);
-if (ensureOwner(state.accounts, { discordUserId: config.DISCORD_OWNER_ID, discordUsername: ownerUser?.username ?? "", puuid: state.puuid })) {
+if (!ownerShop) {
+  if (state.accounts[config.DISCORD_OWNER_ID]?.role === "owner") {
+    delete state.accounts[config.DISCORD_OWNER_ID];
+    await saveState(state);
+  }
+} else if (ensureOwner(state.accounts, { discordUserId: config.DISCORD_OWNER_ID, discordUsername: ownerUser?.username ?? "", puuid: state.puuid })) {
   await saveState(state);
 }
 
@@ -199,6 +207,7 @@ const memberCommands: MemberCommands | undefined = memberDeps
 
 const commandDeps: CommandDeps = {
   ownerId: config.DISCORD_OWNER_ID,
+  ownerShop,
   cookieFile: config.RIOT_COOKIE_FILE,
   currentSnapshot: () => withLinks(state.snapshot, catalog),
   runShop: () =>
@@ -230,7 +239,7 @@ listenForCommands(client, commandDeps);
 
 /** Who someone is to the bot: the owner, a linked member (with their PUUID), or nobody. */
 const standing = (userId: string): Standing => {
-  if (userId === config.DISCORD_OWNER_ID) return { kind: "owner", puuid: state.puuid };
+  if (ownerShop && userId === config.DISCORD_OWNER_ID) return { kind: "owner", puuid: state.puuid };
   const account = state.accounts[userId];
   return account?.role === "member" && account.member ? { kind: "member", puuid: account.puuid } : { kind: "none" };
 };
@@ -317,7 +326,7 @@ const web =
         shopFor: (userId) => shopFor(userId, commandDeps),
         snapshotOf: (shop) => liveSnapshot(shop, commandDeps),
         shops: () =>
-          [config.DISCORD_OWNER_ID, ...members(state.accounts).map((a) => a.discordUserId)].flatMap((userId) => {
+          [...(ownerShop ? [config.DISCORD_OWNER_ID] : []), ...members(state.accounts).map((a) => a.discordUserId)].flatMap((userId) => {
             const shop = shopFor(userId, commandDeps);
             const snapshot = shop ? liveSnapshot(shop, commandDeps) : null;
             return snapshot ? [{ userId, name: riotNameOf(userId), snapshot }] : [];
