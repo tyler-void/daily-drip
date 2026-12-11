@@ -345,7 +345,7 @@ Two bots run from one repo (since 2026-12-11), each on its own Discord bot token
 | Web | `drip.` | `drip-dev.` |
 | Compose names | the defaults | `COMPOSE_PROJECT_NAME`, `CONTAINER_NAME`, `IMAGE_TAG=dev` in its `.env` |
 
-**Flow.** Work happens on a feature branch, then a pull request into `dev`; the dev bot runs it for testers; a pull request from `dev` into `main` releases it. Both branches accept changes only through a pull request whose CI passed (GitHub rulesets: no direct push, no force push, no deletion).
+**Flow.** Work happens on a feature branch, then a pull request into `dev`; the dev bot runs it for testers; a pull request from `dev` into `main` releases it. GitHub rulesets: both branches take changes only through a pull request whose `test` check passed, and nobody may force-push or delete them. The repo admin may bypass the first rule, only to push the merge commits `scripts/merge-pr.sh` makes: merges happen locally, dated UTC, because any merge GitHub makes (button, `gh pr merge`, API, even with a `Time-Zone` header) carries the merging person's time zone. `AGENTS.md` is the guide for agents.
 
 **CI** (`.github/workflows/ci.yml`) runs on GitHub's runners for every pull request into `dev` or `main` and every push to them: `bun install --frozen-lockfile`, `bun run typecheck`, `bun test`. The check is named `test`.
 
