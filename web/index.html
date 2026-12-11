@@ -789,9 +789,20 @@ html.lite .day .heat { animation: none; opacity: .85; }
 .ag-top { position: absolute; top: 16px; left: 16px; right: 16px; z-index: 1; display: flex; justify-content: space-between; font: 600 11px/16px "Geist Mono", monospace; letter-spacing: .12em; text-transform: uppercase; }
 .ag-role { display: inline-flex; align-items: center; gap: 8px; }
 .ag-role img { width: 16px; height: 16px; }
-.ag-badge { position: absolute; right: 16px; top: 44px; z-index: 1; width: 70px; height: 80px; display: grid; place-items: center; clip-path: polygon(50% 0, 100% 22%, 100% 78%, 50% 100%, 0 78%, 0 22%); background: linear-gradient(160deg, #f9e2af, var(--halo-1) 55%, var(--danger)); color: var(--on-halo); translate: calc(var(--px, 0) * 5px) calc(var(--py, 0) * 5px); }
-.ag-badge b { font: 800 26px/1 "Bricolage Grotesque", sans-serif; margin-top: 8px; }
-.ag-badge small { position: absolute; top: 15px; font: 600 8px/1 "Geist Mono", monospace; letter-spacing: .12em; text-transform: uppercase; }
+/* The mastery plate (Riot's agent mastery, Patch 13.06): this Act's level, the lifetime level under it, and
+   accents at Riot's steps, Act levels 4, 7 and 10, in the agent's foil colours: a coloured rim; a foil rim
+   with corner ticks; a full foil frame, a crest and a foil number (10 and overlevel). Squared like the rest. */
+.ag-mastery { position: absolute; right: 16px; top: 44px; z-index: 1; min-width: 76px; padding: 10px 12px 9px; display: grid; justify-items: center; gap: 3px; background: color-mix(in oklab, var(--ground-deep) 82%, transparent); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); translate: calc(var(--px, 0) * 5px) calc(var(--py, 0) * 5px); }
+.ag-mastery small, .ag-mastery span { font: 600 9px/12px "Geist Mono", monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-muted); white-space: nowrap; }
+.ag-mastery b { font: 800 40px/.9 "Bricolage Grotesque", sans-serif; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ag-mastery[data-tier="1"] { box-shadow: inset 0 0 0 2px var(--h1); }
+.ag-mastery[data-tier="1"] small { color: var(--h1); }
+.ag-mastery[data-tier="2"]::before, .ag-mastery[data-tier="3"]::before { content: ""; position: absolute; inset: 0; pointer-events: none; padding: 2px; background: linear-gradient(135deg, var(--h3), var(--h1) 50%, var(--h2)); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.ag-mastery[data-tier="2"] { background: linear-gradient(var(--h1), var(--h1)) 0 0 / 14px 4px no-repeat, linear-gradient(var(--h1), var(--h1)) 0 0 / 4px 14px no-repeat, linear-gradient(var(--h2), var(--h2)) 100% 100% / 14px 4px no-repeat, linear-gradient(var(--h2), var(--h2)) 100% 100% / 4px 14px no-repeat, color-mix(in oklab, var(--ground-deep) 82%, transparent); }
+.ag-mastery[data-tier="3"]::before { padding: 3px; }
+.ag-mastery[data-tier="3"] { box-shadow: inset 0 0 22px color-mix(in oklab, var(--h1) 35%, transparent); }
+.ag-mastery[data-tier="3"]::after { content: ""; position: absolute; left: 50%; top: -6px; width: 10px; height: 10px; translate: -50% 0; rotate: 45deg; background: linear-gradient(135deg, var(--h3), var(--h1), var(--h2)); box-shadow: 0 0 0 2px var(--ground-deep); }
+.ag-mastery[data-tier="3"] b { color: var(--h1); }
 .ag-foot { position: absolute; left: 18px; right: 18px; bottom: 18px; z-index: 1; display: flex; flex-direction: column; gap: 8px; }
 .ag-name { font: 800 clamp(40px, 4.2vw, 76px)/.88 "Bricolage Grotesque", sans-serif; letter-spacing: -.035em; text-transform: uppercase; text-shadow: 0 4px 30px #11111bcc; }
 .ag-line { font: 600 11px/16px "Geist Mono", monospace; letter-spacing: .08em; color: var(--ink-muted); }
@@ -847,6 +858,17 @@ html.lite .ag-holo { animation: none; }
 .ag-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--pick, 54px), 1fr)); gap: 6px; overflow: auto; min-height: 0; scrollbar-width: thin; }
 .ag-pick { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 0; cursor: pointer; background: linear-gradient(160deg, var(--a1), var(--a2)); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; color: var(--ink); font: 800 14px/1 "Bricolage Grotesque", sans-serif; transition: transform var(--dur-hover) var(--ease-out-expo), box-shadow var(--dur-hover) var(--ease-out-expo); }
 .ag-pick img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Mastery accents on the roster (Riot's steps at Act levels 4, 7, 10), in the agent's own foil colours:
+   a rim, a foil rim, then a full foil frame. The corner tag carries the level. */
+.ag-pick[data-tier="1"] { box-shadow: inset 0 0 0 2px var(--h1); }
+.ag-pick[data-tier="3"] { box-shadow: inset 0 0 28px color-mix(in oklab, var(--h1) 45%, transparent); }
+.ag-pick[data-tier="2"]::after, .ag-pick[data-tier="3"]::after { content: ""; position: absolute; inset: 0; pointer-events: none; padding: 2px; background: linear-gradient(135deg, var(--h3), var(--h1) 50%, var(--h2)); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.ag-pick[data-tier="2"]::after { padding: 3px; }
+.ag-pick[data-tier="3"]::after { padding: 5px; }
+.ag-pick small.lv { font-weight: 800; }
+.ag-pick[data-tier="1"] small.lv { color: var(--h1); }
+.ag-pick[data-tier="2"] small.lv { background: var(--h1); color: var(--on-halo); }
+.ag-pick[data-tier="3"] small.lv { background: linear-gradient(135deg, var(--h3), var(--h1) 55%, var(--h2)); color: var(--on-halo); }
 .ag-pick small { position: absolute; right: 2px; bottom: 2px; padding: 1px 4px; background: #11111bcc; font: 600 10px/14px "Geist Mono", monospace; }
 .ag-pick:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .ag-pick[aria-current="true"] { box-shadow: inset 0 0 0 2px var(--accent); }

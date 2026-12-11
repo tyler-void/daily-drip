@@ -16,7 +16,7 @@ import type { Http } from "./http.ts";
 import { type OfferLinks, offerLinks } from "./links.ts";
 import { log } from "./log.ts";
 import { type AuthDeps, authenticate, type Session, UnexpectedResponseError } from "./riot/auth.ts";
-import { BadClaimsError, fetchOfferPrices, fetchOwnedAgents, fetchOwnedSkins, fetchStorefront, type Storefront } from "./riot/store.ts";
+import { type AgentMastery, BadClaimsError, fetchMastery, fetchOfferPrices, fetchOwnedAgents, fetchOwnedSkins, fetchStorefront, type Storefront } from "./riot/store.ts";
 import { noAlerts } from "./state.ts";
 
 export interface ShopOffer {
@@ -52,6 +52,8 @@ export interface ShopSnapshot {
   owned?: string[];
   /** Owned agents' UUIDs (lowercase), read on the same run; absent when that call failed. */
   agents?: string[];
+  /** Agent mastery levels by agent UUID (lowercase), read on the same run; absent when that call failed. */
+  mastery?: Record<string, AgentMastery>;
 }
 
 export interface ShopDeps extends AuthDeps {
@@ -89,6 +91,7 @@ export function buildSnapshot(
   now = Date.now(),
   ownedLevels: string[] | null = null,
   ownedAgents: string[] | null = null,
+  mastery: Record<string, AgentMastery> | null = null,
 ): ShopSnapshot {
   const expiresAtMs = now + storefront.remainingSeconds * 1000;
   const offer = (levelUuid: string, vp: number | null): ShopOffer => {
@@ -124,6 +127,7 @@ export function buildSnapshot(
     night,
     ...(owned ? { owned } : {}),
     ...(ownedAgents ? { agents: [...ownedAgents].sort() } : {}),
+    ...(mastery ? { mastery } : {}),
   };
 }
 
@@ -285,7 +289,11 @@ export async function fetchSnapshot(source: ShopSource): Promise<ShopSnapshot> {
     log.warn("owned agents failed; the shop goes on without them", { error: err });
     return null;
   });
-  return buildSnapshot(storefront, catalog, fallbackPrices, Date.now(), owned, agents);
+  const mastery = await fetchMastery(http, session, gameVersion.riotClientVersion).catch((err: unknown) => {
+    log.warn("agent mastery failed; the shop goes on without it", { error: err });
+    return null;
+  });
+  return buildSnapshot(storefront, catalog, fallbackPrices, Date.now(), owned, agents, mastery);
 }
 
 /** E7, only when E6 lacks a price; cached in the catalog for this game version. */

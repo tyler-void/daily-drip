@@ -49,7 +49,13 @@ const web = createWeb({
   key,
   catalog: () => catalog,
   shopFor: () => shop as never,
-  snapshotOf: () => snapshot() as never,
+  // Fake mastery for a few agents (Riot's Act and lifetime levels), one at each accent step.
+  snapshotOf: () => {
+    const ids = Object.entries((catalog as { names: { agents: Record<string, string> } }).names.agents);
+    const id = (name: string) => ids.find(([, n]) => n === name)?.[0] ?? "";
+    const mastery = { [id("Omen")]: { act: 12, prevAct: 10, life: 31 }, [id("Jett")]: { act: 8, prevAct: 6, life: 19 }, [id("Sova")]: { act: 5, prevAct: null, life: 9 }, [id("Killjoy")]: { act: 2, prevAct: 4, life: 6 }, [id("Raze")]: { act: null, prevAct: 3, life: 4 } };
+    return { ...(snapshot() as object), mastery } as never;
+  },
   shops: () => friends.map(([userId, name], i) => ({ userId, name, snapshot: snapshot(friendShops[i]) })) as never,
   matches: async () => matches as never,
   // "you" are the first player in the fake match log, so the agents page has your numbers.

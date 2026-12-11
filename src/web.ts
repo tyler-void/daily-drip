@@ -23,6 +23,8 @@ import { addEntry, MAX_ENTRIES, removeEntry } from "./wishlist.ts";
 
 export const LINK_TTL_MS = 10 * 60_000;
 export const SESSION_TTL_MS = 14 * 24 * 3_600_000;
+/** How long the agents page waits before fetching a shop again for a missing owned-agents list. */
+export const AGENT_RETRY_MS = 30 * 60_000;
 
 export interface WebDeps {
   /** The page's public address, e.g. https://drip.example.com (no trailing slash). */
@@ -92,7 +94,7 @@ const PAGE_STRINGS = [
   "actResetting", "statsColN", "statsColWin", "statsColAcs", "chartNow", "chartRun", "chartViewNow", "chartViewRun", "chartWin", "chartLoss", "chartDraw", "chartRail", "chartLabel", "chartKeys", "flickPlay", "flickWait", "flickEarly", "flickRound", "flickResult", "flickBest", "flickCrew",
   "stagePlay", "stageSize", "stageSound", "stageMute",
   "stageAdd", "stageOn", "stageInShops", "stageYou", "stageOwned", "stageLevels", "stageLevel", "stageBase", "stageNoVideo", "stageClose", "pagePrev", "pageNext",
-  "navWishlist", "navCollection", "navShops", "navStats", "navAgents", "navSettings", "agTitle", "agTop", "agOwned", "agOwnedGuess", "agGames", "agWin", "agKd", "agAcs", "agHs", "agAdr", "agKills", "agAssists", "agWins", "agBestMap", "agForm", "agNoGames", "agFlex", "agDrag", "colTitle", "colOwned", "colNone", "colOwnedMark", "shopsTitle", "shopsNone", "shopsYou", "nightTitle", "nightLeft", "statsTitle", "statsNone", "statsEveryone", "statsMatches", "statsWin", "statsAcs", "statsKd", "statsHs", "statsAcsChart", "statsAgents", "statsMaps", "setTitle", "setRecaps", "setRecapsHint", "setOn", "setOff", "setTrigger", "setPresence", "setPoll", "setLeave", "setNotOnRoster", "setJoin", "setDead", "setLinked",
+  "navWishlist", "navCollection", "navShops", "navStats", "navAgents", "navSettings", "agTitle", "agTop", "agOwned", "agOwnedGuess", "agGames", "agAct", "agLifetime", "agMasteryTitle", "agWin", "agKd", "agAcs", "agHs", "agAdr", "agKills", "agAssists", "agWins", "agBestMap", "agForm", "agNoGames", "agFlex", "agDrag", "colTitle", "colOwned", "colNone", "colOwnedMark", "shopsTitle", "shopsNone", "shopsYou", "nightTitle", "nightLeft", "statsTitle", "statsNone", "statsEveryone", "statsMatches", "statsWin", "statsAcs", "statsKd", "statsHs", "statsAcsChart", "statsAgents", "statsMaps", "setTitle", "setRecaps", "setRecapsHint", "setOn", "setOff", "setTrigger", "setPresence", "setPoll", "setLeave", "setNotOnRoster", "setJoin", "setDead", "setLinked",
 ] as const satisfies readonly (keyof Strings)[];
 
 /** No scripts or connections but our own; pictures from valorant-api; never framed. */
@@ -168,6 +170,7 @@ export function createWeb(deps: WebDeps): Web {
   const now = deps.now ?? Date.now;
   /** Link nonces already traded for a session, until they expire anyway. */
   const used = new Map<string, number>();
+  const agentRetry = new Map<string, number>();
   let skinsCache: { catalog: Catalog | null; version: number; body: string; hash: string } | null = null;
   /** The skin list, rebuilt when the catalog or the colours change; its hash versions its address. */
   const skinList = () => {
@@ -274,7 +277,15 @@ export function createWeb(deps: WebDeps): Web {
         }
         if (path === "/api/stats" && req.method === "GET") return json(await deps.matches());
         if (path === "/api/agents" && req.method === "GET") {
-          return json(agentBoard(deps.catalog()?.names, deps.snapshotOf(shop)?.agents, await deps.matches(), deps.puuidOf?.(userId) ?? null));
+          let snap = deps.snapshotOf(shop);
+          // A snapshot without the owned-agents list or the mastery levels (fetched by an older bot, or Riot
+          // failing at the reset): fetch this person's shop again rather than guess, at most once every 30
+          // minutes each. It posts nothing.
+          if ((!snap?.agents || !snap?.mastery) && now() - (agentRetry.get(userId) ?? Number.NEGATIVE_INFINITY) >= AGENT_RETRY_MS) {
+            agentRetry.set(userId, now());
+            snap = (await shop.runShop().catch(() => null)) ?? deps.snapshotOf(shop);
+          }
+          return json(agentBoard(deps.catalog()?.names, snap?.agents, await deps.matches(), deps.puuidOf?.(userId) ?? null, snap?.mastery));
         }
         if (path === "/api/settings" && req.method === "GET") return json(deps.settings.get(userId));
         if (path === "/api/help" && req.method === "GET") return deps.help ? json(deps.help(userId)) : new Response("not found", { status: 404 });

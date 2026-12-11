@@ -95,3 +95,33 @@ test("a picture's palette: its strongest saturated hues, strongest first; grey a
   for (let i = 0; i < 10; i++) silver.set([200, 204, 212, 255], i * 4);
   expect(paletteFrom(silver)).toEqual(["c8ccd4"]);
 });
+
+test("agents: a snapshot without the owned list is fetched again, at most every 30 minutes each", async () => {
+  let now = 1_800_000_000_000;
+  let snap: Record<string, unknown> = { fetchedAt: "", expiresAt: "2030-01-01T00:00:00.000Z", hash: "", offers: [] };
+  let runs = 0;
+  const shop = {
+    currentSnapshot: () => null,
+    runShop: async () => {
+      runs++;
+      if (runs === 1) throw new Error("Riot is down");
+      snap = { ...snap, agents: ["a-uuid"] };
+      return snap;
+    },
+    getWishlist: () => [],
+    setWishlist: async () => {},
+  };
+  const web = createWeb({
+    baseUrl: "https://drip.example.com", key: KEY, catalog: () => catalog, shopFor: () => shop as never, snapshotOf: () => snap as never, webDir: "web", fontDir: "fonts", now: () => now,
+    shops: () => [], matches: async () => [], settings: { get: () => ({ recap: null, recapsOn: true, dead: false }), act: async () => "ok" },
+  });
+  const auth = { authorization: `Bearer ${makeToken(KEY, "s", USER, now + SESSION_TTL_MS)}` };
+  const agents = async () => (await (await web.handle(new Request("https://drip.example.com/api/agents", { headers: auth }))).json()) as { ownedKnown: boolean };
+  expect((await agents()).ownedKnown).toBe(false); // the fetch failed: still a guess
+  expect((await agents()).ownedKnown).toBe(false); // and not tried again straight away
+  expect(runs).toBe(1);
+  now += 30 * 60_000;
+  expect((await agents()).ownedKnown).toBe(true); // half an hour later it tries again, and gets it
+  expect((await agents()).ownedKnown).toBe(true); // from the snapshot now: no more fetches
+  expect(runs).toBe(2);
+});
