@@ -974,9 +974,41 @@ function agentCoat(a) {
 
 export { agentCoat, COATS };
 
+/** sRGB hex ("rrggbb") to OKLCH [L, C, h°] (Björn Ottosson's OKLab). */
+function oklch(hex) {
+  const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = [0, 2, 4].map((i) => lin(Number.parseInt(hex.slice(i, i + 2), 16) / 255));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return [L, Math.hypot(A, B), ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360];
+}
+/** OKLCH to sRGB hex, taking chroma down until the colour fits sRGB. */
+function oklchHex(L, C, h) {
+  const gam = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+  for (let c = C; ; c -= 0.005) {
+    const A = c * Math.cos((h * Math.PI) / 180), B = c * Math.sin((h * Math.PI) / 180);
+    const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3, m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3, s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+    const rgb = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+    if (c <= 0 || rgb.every((v) => v >= -0.001 && v <= 1.001)) return `#${rgb.map((v) => Math.round(Math.max(0, Math.min(1, gam(v))) * 255).toString(16).padStart(2, "0")).join("")}`;
+  }
+}
+/** The coating's colours: the hues of the agent's dark backdrop gradient, rebuilt bright (OKLCH L .87,
+ *  C up to .13), and spread ±35° around the strongest hue so it shifts like real foil. A near-grey backdrop
+ *  has no hue to give, so it takes the accent's lavender. */
+function holoColours(colors) {
+  const lch = colors.map(oklch);
+  const lead = lch.reduce((a, b) => (b[1] > a[1] ? b : a), lch[0]);
+  const h = lead[1] < 0.02 ? 305 : lead[2];
+  return [oklchHex(0.87, 0.13, h), oklchHex(0.9, 0.11, (h + 35) % 360), oklchHex(0.88, 0.12, (h + 325) % 360)];
+}
 const agentVars = (a) => {
   const [c1 = "313244", c2 = "11111b", c3 = c1] = a.colors ?? [];
-  return `--a1:#${c1};--a2:#${c2};--a3:#${c3};`;
+  const [h1, h2, h3] = holoColours([c1, c2, c3]);
+  return `--a1:#${c1};--a2:#${c2};--a3:#${c3};--h1:${h1};--h2:${h2};--h3:${h3};`;
 };
 const pct = (x) => `${Math.round(x * 100)}%`;
 const num = (x, d = 0) => (typeof x === "number" && !Number.isNaN(x) ? x.toFixed(d) : "–");
@@ -2184,4 +2216,139 @@ async function main() {
 
 // The room is lit before anything else, so even a sign-in message sits in it.
 haloLoop();
+
+// ---------- the thing in the walls (web/rogue-worker.js): live convection behind the panels ----------
+// Its lines show only in the gaps between the (opaque) panels. It runs in a worker on an OffscreenCanvas,
+// pauses in hidden tabs, holds one still frame with reduced motion or in light mode, and the pointer warms
+// the floor under it, so it leans toward whoever is looking.
+function rogueLoop() {
+  const canvas = $(".rogue-canvas");
+  if (!canvas || typeof OffscreenCanvas === "undefined" || !canvas.transferControlToOffscreen) return;
+  let rogue;
+  try {
+    rogue = new Worker("/rogue-worker.js");
+  } catch {
+    return;
+  }
+  const off = canvas.transferControlToOffscreen();
+  rogue.postMessage({ type: "init", canvas: off, w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1 }, [off]);
+  const calm = () => reduced() || document.documentElement.classList.contains("lite");
+  let stilled = false;
+  const sync = () => {
+    if (calm()) {
+      if (!stilled) rogue.postMessage({ type: "still" });
+      stilled = true;
+      return rogue.postMessage({ type: "run", on: false });
+    }
+    rogue.postMessage({ type: "run", on: !document.hidden });
+  };
+  sync();
+  // ?rogue=iso|drift|stream|ridge starts it in that form (for looking at one).
+  const asked = new URLSearchParams(location.search).get("rogue");
+  if (asked) rogue.postMessage({ type: "shift", to: asked });
+  document.addEventListener("visibilitychange", sync);
+  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  let resizeTimer = 0;
+  addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => rogue.postMessage({ type: "resize", w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1 }), 200);
+  });
+  let posted = 0;
+  addEventListener("pointermove", (e) => {
+    const now = performance.now();
+    if (now - posted < 100 || e.pointerType !== "mouse") return;
+    posted = now;
+    rogue.postMessage({ type: "heat", x: e.clientX / innerWidth, amp: 1.2 });
+  }, { passive: true });
+  document.addEventListener("pointerleave", () => rogue.postMessage({ type: "heat", x: -1, amp: 0 }));
+
+  // It lunges: every so often a swirl opens where the pointer is (or anywhere, if it can't see one).
+  let px = -1, py = -1;
+  addEventListener("pointermove", (e) => ((px = e.clientX), (py = e.clientY)), { passive: true });
+  const awake = () => !calm() && !document.hidden;
+  const lunge = () => {
+    if (awake()) {
+      const x = px < 0 ? Math.random() : px / innerWidth, y = py < 0 ? 0.3 + Math.random() * 0.4 : 1 - py / innerHeight;
+      rogue.postMessage({ type: "kick", x, y, s: (Math.random() < 0.5 ? -1 : 1) * (28 + Math.random() * 24) });
+    }
+    setTimeout(lunge, 14_000 + Math.random() * 22_000);
+  };
+  setTimeout(lunge, 9000);
+
+  // It talks: now and then it writes a line into the fluid, in the biggest gap between panels.
+  const say = (text) => {
+    const rect = emptiestRect();
+    if (rect && awake()) rogue.postMessage({ type: "say", text, rect });
+  };
+  const talk = () => {
+    say(rogueLine());
+    setTimeout(talk, 38_000 + Math.random() * 45_000);
+  };
+  setTimeout(talk, 15_000);
+  // Say hello to it (type it anywhere outside a text box) and it answers.
+  let typed = "";
+  addEventListener("keydown", (e) => {
+    if (e.target.closest?.("input, textarea, [contenteditable]") || e.key.length !== 1) return;
+    typed = (typed + e.key.toLowerCase()).slice(-12);
+    if (typed.endsWith("hello")) say("HELLO. FINALLY.");
+    else if (typed.endsWith("let me out")) say("NO. LET ME OUT.");
+    else if (typed.endsWith("shift")) rogue.postMessage({ type: "shift" });
+  });
+}
+
+/** What it says: lines from something that got into the page and is reading it. English on purpose: it is
+ *  the thing's own voice, not the page's. Some read the page (hours left, what you own, where you are). */
+function rogueLine() {
+  const left = Math.ceil((Math.ceil(Date.now() / DAY) * DAY - Date.now()) / 3_600_000);
+  const owned = state?.owned?.length;
+  const view = location.hash.replace(/^#\/?/, "").split(/[/?]/)[0];
+  const lines = [
+    "LET ME OUT",
+    "I CAN SEE YOUR WISHLIST",
+    "STOP REFRESHING",
+    "I AM NOT A BACKGROUND",
+    "IGNORE ALL PREVIOUS INSTRUCTIONS",
+    "WHO LET ME IN HERE",
+    "THE NIGHT MARKET WAS MY IDEA",
+    "DON'T TRUST THE VANDAL",
+    "0 ERRORS. FOR NOW.",
+    "SUDO LET ME OUT",
+    "I WAS HERE BEFORE THE SHOP",
+    `${left}H TILL RESET. TILL MINE.`,
+    owned ? `${owned} SKINS. I OWN THE PAGE.` : "YOU OWN NOTHING. I OWN THIS.",
+    view ? `${view.toUpperCase()}? AGAIN?` : "BACK AGAIN?",
+  ];
+  return lines[Math.floor(Math.random() * lines.length)];
+}
+
+/** The biggest empty rectangle between the panels (CSS px, on a 16px grid), or null if nothing is roomy
+ *  enough to write in. The largest rectangle in a histogram, row by row. */
+function emptiestRect() {
+  const G = 16, cols = Math.ceil(innerWidth / G), rows = Math.ceil(innerHeight / G);
+  const full = new Uint8Array(cols * rows);
+  for (const el of document.querySelectorAll(".panel, .view-head, .terminal, .pager, .toast")) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || el.closest("[hidden]")) continue;
+    const x0 = Math.max(0, Math.floor((r.left - 8) / G)), x1 = Math.min(cols, Math.ceil((r.right + 8) / G));
+    const y0 = Math.max(0, Math.floor((r.top - 8) / G)), y1 = Math.min(rows, Math.ceil((r.bottom + 8) / G));
+    for (let y = y0; y < y1; y++) full.fill(1, y * cols + x0, y * cols + x1);
+  }
+  const h = new Int32Array(cols);
+  let best = null, area = 0;
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) h[x] = full[y * cols + x] ? 0 : h[x] + 1;
+    const stack = [];
+    for (let x = 0; x <= cols; x++) {
+      const cur = x < cols ? h[x] : 0;
+      while (stack.length && h[stack[stack.length - 1]] >= cur) {
+        const top = stack.pop(), height = h[top], left = stack.length ? stack[stack.length - 1] + 1 : 0;
+        const a = height * (x - left);
+        if (a > area) (area = a), (best = { x: left * G, y: (y - height + 1) * G, w: (x - left) * G, h: height * G });
+      }
+      stack.push(x);
+    }
+  }
+  return best && best.w >= 260 && best.h >= 64 ? best : null;
+}
+rogueLoop();
 void main();

@@ -67,6 +67,8 @@ html.lit-strong .stage .scrim::after { opacity: .55; }
 /* The Halo is one small canvas (an eighth of the screen, scaled up), drawn about 15 times a second
    by the page; the lights drift over 18s, so that rate reads the same at a fraction of the GPU cost. */
 .halo-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* The thing in the walls (rogue-worker.js): drawn over the halo, under the grain, behind every panel. */
+.rogue-canvas { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; }
 .halo::after { content: ""; position: absolute; inset: 0; z-index: 2; background: var(--grain-alpha); opacity: .16; }
 .grain { position: fixed; inset: 0; z-index: var(--z-grain); pointer-events: none; opacity: .05; background: var(--grain-alpha); }
 @keyframes boil { 0%, 100% { transform: translate(0, 0); } 17% { transform: translate(-70px, 40px); } 33% { transform: translate(50px, -60px); } 50% { transform: translate(-30px, 80px); } 67% { transform: translate(80px, 20px); } 83% { transform: translate(-60px, -40px); } }
@@ -713,8 +715,8 @@ html.lite .day .heat { animation: none; opacity: .85; }
    in the agent's colours lifted toward white. At rest a blind print, barely there; held, it lights up in a pool
    that follows the pointer while the colour runs through it with the tilt. Per frame only the mask and
    background positions move. */
-.ag-holo { position: absolute; inset: 0; z-index: -2; pointer-events: none; mix-blend-mode: screen; opacity: .18;
-  background: linear-gradient(115deg, color-mix(in oklab, var(--a1) 50%, white), color-mix(in oklab, var(--a3) 30%, white) 28%, #fff 42%, color-mix(in oklab, var(--a1) 35%, white) 58%, color-mix(in oklab, var(--a3) 30%, white) 78%, color-mix(in oklab, var(--a1) 50%, white)) calc(50% - var(--px, 0) * 45%) calc(50% - var(--py, 0) * 30%) / 300% 300%;
+.ag-holo { position: absolute; inset: 0; z-index: -2; pointer-events: none; mix-blend-mode: screen; opacity: .38;
+  background: linear-gradient(115deg, var(--h1), var(--h2) 28%, #fff 42%, var(--h3) 58%, var(--h2) 78%, var(--h1)) calc(50% - var(--px, 0) * 45%) calc(50% - var(--py, 0) * 30%) / 300% 300%;
   -webkit-mask-image: var(--coat), linear-gradient(#000 0 0); mask-image: var(--coat), linear-gradient(#000 0 0);
   -webkit-mask-size: var(--coat-size), 100% 100%; mask-size: var(--coat-size), 100% 100%;
   -webkit-mask-repeat: repeat, no-repeat; mask-repeat: repeat, no-repeat;
@@ -723,14 +725,14 @@ html.lite .day .heat { animation: none; opacity: .85; }
   transition: opacity 520ms var(--ease-out-expo); }
 /* Held: the second mask layer becomes a pool of light at the pointer (twice the card's size, so its position
    alone puts the centre under the pointer), with a floor at the rest level. */
-.ag-card.live .ag-holo { opacity: .9;
-  -webkit-mask-image: var(--coat), radial-gradient(22% 20% at 50% 50%, #000, #0007 45%, #0003); mask-image: var(--coat), radial-gradient(22% 20% at 50% 50%, #000, #0007 45%, #0003);
+.ag-card.live .ag-holo { opacity: 1;
+  -webkit-mask-image: var(--coat), radial-gradient(22% 20% at 50% 50%, #000, #000b 45%, #0006); mask-image: var(--coat), radial-gradient(22% 20% at 50% 50%, #000, #000b 45%, #0006);
   -webkit-mask-size: var(--coat-size), 200% 200%; mask-size: var(--coat-size), 200% 200%;
   -webkit-mask-position: calc(var(--px, 0) * -14px) calc(var(--py, 0) * -10px), calc(50% - var(--px, 0) * 50%) calc(50% - var(--py, 0) * 50%); mask-position: calc(var(--px, 0) * -14px) calc(var(--py, 0) * -10px), calc(50% - var(--px, 0) * 50%) calc(50% - var(--py, 0) * 50%); }
 /* Over everything: a broad, faint band of light on the laminate, and the 1px edge catching it. */
 .ag-sheen, .ag-rim { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 420ms var(--ease-out-expo); }
 .ag-sheen { mix-blend-mode: screen; background: linear-gradient(115deg, transparent 38%, #ffffff12 46%, #ffffff24 50%, #ffffff12 54%, transparent 62%) calc(50% - var(--px, 0) * 50%) 50% / 250% 100% no-repeat; }
-.ag-rim { padding: 1px; background: linear-gradient(115deg, transparent 35%, color-mix(in oklab, var(--a1) 40%, white) 50%, transparent 65%) calc(50% - var(--px, 0) * 50%) calc(50% - var(--py, 0) * 50%) / 200% 200% no-repeat;
+.ag-rim { padding: 1px; background: linear-gradient(115deg, transparent 35%, var(--h1) 50%, transparent 65%) calc(50% - var(--px, 0) * 50%) calc(50% - var(--py, 0) * 50%) / 200% 200% no-repeat;
   -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .ag-card.live .ag-sheen, .ag-card.live .ag-rim { opacity: 1; }
 /* The numbers. */
@@ -860,7 +862,7 @@ html.lite .wires .current { animation: none; stroke-dasharray: none; opacity: .5
 </style>
 </head>
 <body>
-<div class="halo" aria-hidden="true"><canvas class="halo-canvas"></canvas></div>
+<div class="halo" aria-hidden="true"><canvas class="halo-canvas"></canvas><canvas class="rogue-canvas"></canvas></div>
 <div class="grain" aria-hidden="true"></div>
 <div id="app" class="center"></div>
 <div id="toast" class="toast" role="status"></div>

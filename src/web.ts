@@ -229,6 +229,7 @@ export function createWeb(deps: WebDeps): Web {
         return new Response(html.replace('src="/app.js"', `src="/app.js?v=${v}"`), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache", ...SECURITY_HEADERS } });
       }
       if (req.method === "GET" && path === "/aura-worker.js") return await file(join(deps.webDir, "aura-worker.js"), "text/javascript; charset=utf-8", "no-cache");
+      if (req.method === "GET" && path === "/rogue-worker.js") return await file(join(deps.webDir, "rogue-worker.js"), "text/javascript; charset=utf-8", "no-cache");
       if (req.method === "GET" && path === "/app.js") {
         const versioned = new URL(req.url).searchParams.has("v");
         return await file(join(deps.webDir, "app.js"), "text/javascript; charset=utf-8", versioned ? "public, max-age=31536000, immutable" : "no-cache");
