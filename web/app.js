@@ -3,6 +3,8 @@
 // line + rarity. Tap a result and its art flies into its slot. Plain JavaScript, no build step; the
 // server is src/web.ts.
 
+import { mountStatsChart } from "/stats-chart.js";
+
 const RARITY = ["ultra", "exclusive", "premium", "deluxe", "select"];
 const MAX_TILES = 160;
 const SESSION = "daily-drip.session";
@@ -597,6 +599,10 @@ async function load(key, path) {
 function renderSection() {
   const view = $("#view");
   if (!view || section === "wishlist") return;
+  // The stats chart keeps its turned view across redraws (a filter chip redraws the section).
+  const turned = view.querySelector(".sc-views [aria-pressed='true']")?.dataset.view;
+  statsChart?.destroy();
+  statsChart = null;
   view.className = `view ${section}-view`;
   const landed = () => {
     if (opening !== section) return;
@@ -617,6 +623,17 @@ function renderSection() {
       if (section !== key) return;
       view.innerHTML = html(data);
       if (key === "agents") fitRoster();
+      const host = key === "stats" && view.querySelector("#statsChart");
+      if (host)
+        statsChart = mountStatsChart(host, data, statsPlayers, {
+          filter: statsWho,
+          view: turned ?? "now",
+          onPick: (p) => {
+            statsWho = p;
+            renderSection();
+          },
+          t: { now: T.chartNow, run: T.chartRun, viewNow: T.chartViewNow, viewRun: T.chartViewRun, win: T.chartWin, loss: T.chartLoss, draw: T.chartDraw, rail: T.chartRail, label: T.chartLabel, keys: T.chartKeys, acs: T.statsAcs, kd: T.statsKd, hs: T.statsHs },
+        });
       repage();
       landed();
     })
@@ -669,6 +686,8 @@ function shopsHtml(list) {
       .join("")}</div>` : ""}${people.length ? "" : `<div class="view-note panel">${esc(T.shopsNone)}</div>`}`;
 }
 
+let statsPlayers = [];
+let statsChart = null;
 const PLAYER_COLORS = ["#fab387", "#cba6f7", "#94e2d5", "#f5c2e7", "#89dceb", "#a6e3a1", "#f9e2af", "#eba0ac"];
 
 function statsHtml(rows) {
@@ -692,23 +711,34 @@ function statsHtml(rows) {
     .map((p) => { const r = p.rows; const wins = r.filter((x) => x.result === "win").length; const kd = sum(r.map((x) => x.kills)) / Math.max(1, sum(r.map((x) => x.deaths)));
       return `<tr><td><i style="background:${p.color}"></i>${nm(p)}</td><td>${r.length}</td><td>${fmt((wins / r.length) * 100)}%</td><td>${fmt(avg(r.map((x) => x.acs)))}</td><td>${fmt(kd, 2)}</td><td>${fmt(avg(r.map((x) => x.hs)))}%</td></tr>`; })
     .join("")}</tbody></table>`;
-  // ACS, match by match: the last 30 per player, oldest on the left.
-  const W = 1000, H = 280, pad = 34;
-  const series = shown.map((p) => ({ p, pts: p.rows.slice(-30).map((r) => r.acs).filter((x) => typeof x === "number") }));
-  const maxN = Math.max(2, ...series.map((x) => x.pts.length));
-  const maxY = Math.max(100, ...series.flatMap((x) => x.pts)) * 1.08;
-  const X = (i) => pad + (i / (maxN - 1)) * (W - pad * 2);
-  const Y = (v) => H - pad - (v / maxY) * (H - pad * 2);
-  // The plot stretches to its box (one screen gives it the height the rest leaves): lines and dots
-  // keep their stroke width, and the scale's numbers are HTML beside it, so nothing is distorted.
-  const ticks = [0, 100, 200, 300, 400].filter((v) => v < maxY);
-  const grid = ticks.map((v) => `<line x1="${pad}" x2="${W - pad}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/>`).join("");
-  const labels = ticks.map((v) => `<span class="gt" style="top:${((Y(v) / H) * 100).toFixed(2)}%">${v}</span>`).join("");
-  const lines = series.map(({ p, pts }) => `<polyline points="${pts.map((v, i) => `${X(i)},${Y(v)}`).join(" ")}" style="stroke:${p.color}"/>${pts.map((v, i) => `<path class="dot" d="M${X(i)},${Y(v)}h0" style="stroke:${p.color}"><title>${nm(p)} · ${v}</title></path>`).join("")}`).join("");
-  const chart = `<figure class="chart panel"><figcaption class="overline">${esc(T.statsAcsChart)}</figcaption><div class="plot">${labels}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(T.statsAcsChart)}">${grid}${lines}</svg></div></figure>`;
+  // The chart (web/stats-chart.js) mounts into this figure once the view is in the page: the crew's form
+  // as a box of matches you can turn (renderSection).
+  statsPlayers = list.map(({ puuid, name, color }) => ({ puuid, name, color }));
+  const chart = `<figure class="chart panel" id="statsChart"></figure>`;
   const rowsShown = shown.flatMap((p) => p.rows);
-  const by = (key) => { const m = new Map(); for (const r of rowsShown) { const g = m.get(r[key]) ?? { k: r[key], n: 0, w: 0, acs: [] }; g.n++; if (r.result === "win") g.w++; g.acs.push(r.acs); m.set(r[key], g); } return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 6); };
-  const list2 = (title, groups) => `<section class="panel facts"><div class="overline">${esc(title)}</div>${groups.map((g) => `<div class="fact"><span>${esc(g.k)}</span><span class="bar"><i style="--w:${g.n / groups[0].n}"></i></span><span>${g.n} · ${fmt((g.w / g.n) * 100)}% · ${fmt(avg(g.acs))}</span></div>`).join("")}</section>`;
+  const by = (key) => {
+    const m = new Map();
+    for (const r of [...rowsShown].sort((a, b) => a.at.localeCompare(b.at))) {
+      const g = m.get(r[key]) ?? { k: r[key], n: 0, w: 0, acs: [], runs: [] };
+      g.n++;
+      if (r.result === "win") g.w++;
+      g.acs.push(r.acs);
+      g.runs.push(r.result);
+      m.set(r[key], g);
+    }
+    return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 6);
+  };
+  // Each agent or map as a run of its matches, oldest first: a square per match, filled for a win, outlined
+  // for a loss, half for a draw (the countdown strip's module, the chart's beads). The run's length is how
+  // much it's played, its fill the win rate, its end the recent form; then the games, the win rate (teal
+  // at or above even) and the average ACS.
+  const list2 = (title, groups) => `<section class="panel facts"><div class="fact-head"><span class="overline">${esc(title)}</span><span class="fact-cols" aria-hidden="true"><span>${esc(T.statsColN)}</span><span>${esc(T.statsColWin)}</span><span>${esc(T.statsColAcs)}</span></span></div>${groups
+    .map((g) => {
+      const rate = (g.w / g.n) * 100;
+      const runs = g.runs.map((r) => `<i class="${r === "win" ? "w" : r === "draw" ? "d" : "l"}"></i>`).join("");
+      return `<div class="fact"><span class="fact-k">${esc(g.k)}</span><span class="runs" aria-label="${g.w}/${g.n}">${runs}</span><span class="fact-n">${g.n}</span><b class="fact-w${rate >= 50 ? " up" : ""}">${fmt(rate)}%</b><span class="fact-a">${fmt(avg(g.acs))}</span></div>`;
+    })
+    .join("")}</section>`;
   return `<div class="view-head"><h2>${esc(T.statsTitle)}</h2></div>${chips}<div class="stats-grid">${chart}<section class="panel">${table}</section>${list2(T.statsAgents, by("agent"))}${list2(T.statsMaps, by("map"))}</div>`;
 }
 

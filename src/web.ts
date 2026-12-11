@@ -89,7 +89,7 @@ const PAGE_STRINGS = [
   "actTitle", "actSearch", "actNoMatch", "actWatch", "actWatchCount", "actFull", "actLoading", "actOutside", "actExpired",
   "actFailed", "actResults", "actMoreResults", "actToday", "actNoToday", "actReset", "actHours", "actMinutes", "actSeconds", "actResetLeft", "actSuggest", "actRarest", "actRemove", "wishInShop", "actAdded",
   "actRemoved", "actNotLinked", "actRecapsOff",
-  "actResetting", "flickPlay", "flickWait", "flickEarly", "flickRound", "flickResult", "flickBest", "flickCrew",
+  "actResetting", "statsColN", "statsColWin", "statsColAcs", "chartNow", "chartRun", "chartViewNow", "chartViewRun", "chartWin", "chartLoss", "chartDraw", "chartRail", "chartLabel", "chartKeys", "flickPlay", "flickWait", "flickEarly", "flickRound", "flickResult", "flickBest", "flickCrew",
   "stagePlay", "stageSize", "stageSound", "stageMute",
   "stageAdd", "stageOn", "stageInShops", "stageYou", "stageOwned", "stageLevels", "stageLevel", "stageBase", "stageNoVideo", "stageClose", "pagePrev", "pageNext",
   "navWishlist", "navCollection", "navShops", "navStats", "navAgents", "navSettings", "agTitle", "agTop", "agOwned", "agOwnedGuess", "agGames", "agWin", "agKd", "agAcs", "agHs", "agAdr", "agKills", "agAssists", "agWins", "agBestMap", "agForm", "agNoGames", "agFlex", "agDrag", "colTitle", "colOwned", "colNone", "colOwnedMark", "shopsTitle", "shopsNone", "shopsYou", "nightTitle", "nightLeft", "statsTitle", "statsNone", "statsEveryone", "statsMatches", "statsWin", "statsAcs", "statsKd", "statsHs", "statsAcsChart", "statsAgents", "statsMaps", "setTitle", "setRecaps", "setRecapsHint", "setOn", "setOff", "setTrigger", "setPresence", "setPoll", "setLeave", "setNotOnRoster", "setJoin", "setDead", "setLinked",
@@ -232,6 +232,7 @@ export function createWeb(deps: WebDeps): Web {
         return new Response(html.replace('src="/app.js"', `src="/app.js?v=${v}"`), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache", ...SECURITY_HEADERS } });
       }
       if (req.method === "GET" && path === "/aura-worker.js") return await file(join(deps.webDir, "aura-worker.js"), "text/javascript; charset=utf-8", "no-cache");
+      if (req.method === "GET" && path === "/stats-chart.js") return await file(join(deps.webDir, "stats-chart.js"), "text/javascript; charset=utf-8", "no-cache");
       if (req.method === "GET" && path === "/rogue-worker.js") return await file(join(deps.webDir, "rogue-worker.js"), "text/javascript; charset=utf-8", "no-cache");
       if (req.method === "GET" && path === "/app.js") {
         const versioned = new URL(req.url).searchParams.has("v");
