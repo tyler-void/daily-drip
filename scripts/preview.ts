@@ -27,7 +27,7 @@ const nextReset = () => new Date(Math.ceil(Date.now() / 86_400_000) * 86_400_000
 const snapshot = (names = ["Prime Vandal", "Reaver Operator", "Glitchpop Odin", "Sovereign Ghost"]) => ({
   fetchedAt: "", expiresAt: nextReset(), hash: "", offers: names.map(offer),
   night: { expiresAt: new Date(Date.now() + 5 * 86_400_000).toISOString(), offers: ["Oni Phantom", "Elderflame Frenzy", "Ion Sheriff", "Reaver Knife", "RGX 11z Pro Vandal", "Prime Spectre"].map((n, i) => ({ ...offer(n), discountedVp: 900 + i * 111, percent: 20 + i * 7 })) },
-  owned: ["Reaver Vandal", "Reaver Sheriff", "Reaver Ghost", "Reaver Operator", "Prime Classic", "Prime Guardian", "Elderflame Frenzy", "Ion Phantom", "Ion Marshal", "Glitchpop Frenzy", "Oni Shorty", "Oni Phantom", "Champions 2025 Vandal"],
+  owned: ["Reaver Vandal", "Reaver Sheriff", "Reaver Ghost", "Reaver Operator", "Prime Classic", "Prime Guardian", "Elderflame Frenzy", "Ion Phantom", "Ion Marshal", "Glitchpop Frenzy", "Oni Shorty", "Oni Phantom", "Champions 2025 Vandal", "Champions 2025 Butterfly Knife"],
 });
 const friends = [["123456789012345678", "you#0001"], ["2", "Friend A#0002"], ["3", "Friend B#0003"], ["4", "Friend C#0004"]] as const;
 const friendShops = [["Prime Vandal", "Reaver Operator", "Glitchpop Odin", "Sovereign Ghost"], ["Ion Sheriff", "Elderflame Judge", "Oni Bulldog", "Prime Spectre"], ["Reaver Karambit", "Glitchpop Classic", "RGX 11z Pro Firefly", "Ion Operator"], ["Champions 2025 Vandal", "Oni Phantom", "Prime Axe", "Elderflame Frenzy"]];

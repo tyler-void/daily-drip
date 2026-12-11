@@ -350,7 +350,10 @@ function paginate(box) {
   if (FIT.matches && items.length && box.offsetParent) {
     balanceRows(box);
     const fits = () => box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1;
-    const show = (set) => items.forEach((el, i) => (el.hidden = !set.has(i)));
+    const show = (set) => {
+      items.forEach((el, i) => (el.hidden = !set.has(i)));
+      packOrder(box, set);
+    };
     if (!fits()) {
       // First fit: each page takes, in order, every remaining item that still fits, so a line too big for the
       // space left is passed over for a smaller one after it instead of leaving a hole (the empty-space rule).
@@ -390,6 +393,15 @@ function balanceRows(box) {
   }
 }
 
+/** A list marked data-pack (the collection) lays a page's narrow items first, so they share rows instead of
+ *  each starting a new one after a full-width item. Lists in a meaningful order (search results) don't. */
+function packOrder(box, set) {
+  if (!("pack" in box.dataset)) return;
+  const items = [...box.children];
+  const width = (el) => Number.parseFloat(el.style.getPropertyValue("--n")) || 1;
+  [...set].sort((a, b) => width(items[a]) - width(items[b]) || a - b).forEach((i, rank) => (items[i].style.order = String(rank)));
+}
+
 function turn(box, page) {
   const { pages } = box;
   const key = box.dataset.paged;
@@ -398,6 +410,7 @@ function turn(box, page) {
   const items = [...box.children];
   const shown = new Set(pages[p]);
   items.forEach((el, i) => (el.hidden = !shown.has(i)));
+  packOrder(box, shown);
   const ctrl = document.querySelector(`[data-pager="${key}"]`);
   if (!ctrl) return;
   ctrl.hidden = pages.length < 2;
@@ -409,6 +422,7 @@ function turn(box, page) {
   ahead.disabled = p === pages.length - 1;
   for (const name of $(".peek", ahead).children) name.classList.toggle("on", name.dataset.p === String(p));
   ahead.setAttribute("aria-label", peek ? `${T.pageNext}: ${peek}` : T.pageNext);
+  if (key === "collection") drawWires();
 }
 
 /** One screen: the agent portraits take the roster's space, as large as all of them fit (54–220px). */
@@ -416,15 +430,65 @@ function fitRoster() {
   const list = $(".ag-list");
   if (!list || !list.offsetParent) return;
   list.style.removeProperty("--pick");
+  list.style.removeProperty("grid-template-columns");
   if (!FIT.matches) return;
   const n = list.children.length, W = list.clientWidth, H = list.clientHeight, gap = 6;
-  let size = 54;
-  for (let s = 220; s > 54; s -= 2) {
-    const cols = Math.max(1, Math.floor((W + gap) / (s + gap)));
-    const rows = Math.ceil(n / cols);
-    if (rows * s + (rows - 1) * gap <= H) { size = s; break; }
+  // Best fit: for each column count, the largest square both the width and the height allow; keep the
+  // biggest (54-220px). What width or height is left over is split on both sides by centring.
+  let size = 54, cols = Math.max(1, Math.floor((W + gap) / (54 + gap)));
+  for (let c = 1; c <= n; c++) {
+    const rows = Math.ceil(n / c);
+    const s = Math.floor(Math.min((W - (c - 1) * gap) / c, (H - (rows - 1) * gap) / rows, 220));
+    if (s > size) { size = s; cols = c; }
   }
+  // Exactly that many columns of exactly that size: a stretching grid would make the squares taller than
+  // the size the fit was worked out for, and they would overflow onto a second page.
   list.style.setProperty("--pick", `${size}px`);
+  list.style.gridTemplateColumns = `repeat(${cols}, ${size}px)`;
+}
+
+// The collection's wiring: every skin line is cabled to a bus along the bottom. A complete line is powered
+// (its cable glows, a current runs to the bus); an incomplete one is a dead wire. The cables run behind the
+// panels and show in the gaps between them, so the gaps carry something: how much of each set you own.
+// One screen only (on a phone the lines stack and there are no gaps); still in light mode and reduced motion.
+function drawWires() {
+  const view = $("#view.collection-view");
+  const svg = view && $(".wires", view);
+  const sets = view && $(".sets", view);
+  const terminal = view && $(".terminal", view);
+  if (!svg || !sets) return;
+  svg.innerHTML = "";
+  if (terminal) terminal.hidden = true;
+  if (!FIT.matches) return;
+  const vb = view.getBoundingClientRect(), sb = sets.getBoundingClientRect();
+  const panels = [...sets.children].filter((p) => !p.hidden).map((p) => ({ r: p.getBoundingClientRect(), done: p.dataset.done === "1" }));
+  if (!panels.length) return;
+  const X = (x) => x - vb.left, Y = (y) => y - vb.top;
+  const lowest = Math.max(...panels.map((p) => p.r.bottom));
+  const busY = Math.round(Y(Math.min(lowest + (sb.bottom - lowest) / 2, sb.bottom - 4)));
+  const endX = Math.round(X(sb.right) - 64);
+  svg.setAttribute("viewBox", `0 0 ${Math.round(vb.width)} ${Math.round(vb.height)}`);
+  const out = [];
+  let firstLive = Infinity, firstX = Infinity;
+  for (const p of panels) {
+    const sx = Math.round(X(p.r.right)), sy = Math.round(Y(p.r.top) + 36);
+    // The gap to its right: the gutter before the next panel in its row, else the free space at the row's end.
+    const next = panels.filter((q) => q !== p && Math.abs(q.r.top - p.r.top) < 4 && q.r.left >= p.r.right - 1).sort((a, b) => a.r.left - b.r.left)[0];
+    const room = next ? next.r.left - p.r.right : sb.right - p.r.right;
+    const gx = Math.round(next ? X(p.r.right + room / 2) : X(p.r.right) + Math.max(3, Math.min(28, room / 2)));
+    const d = `M${sx} ${sy}H${gx}V${busY}`;
+    firstX = Math.min(firstX, gx);
+    if (p.done) firstLive = Math.min(firstLive, gx);
+    out.push(`<path class="wire${p.done ? " on" : ""}" d="${d}"/>${p.done ? `<path class="current" d="${d}"/>` : ""}<rect class="joint${p.done ? " on" : ""}" x="${gx - 3}" y="${busY - 3}" width="6" height="6"/>`);
+  }
+  const bus = `<path class="bus" d="M${firstX} ${busY}H${endX}"/>${Number.isFinite(firstLive) ? `<path class="bus on" d="M${firstLive} ${busY}H${endX}"/><path class="current" d="M${firstLive} ${busY}H${endX}"/>` : ""}`;
+  svg.innerHTML = bus + out.join("");
+  if (terminal) {
+    terminal.hidden = false;
+    terminal.style.left = `${endX}px`;
+    terminal.style.top = `${busY}px`;
+    terminal.classList.toggle("on", Number.isFinite(firstLive));
+  }
 }
 
 function repage() {
@@ -575,17 +639,18 @@ function collectionHtml() {
   }
   const started = [...lines.values()].filter((g) => g.have > 0).sort((a, b) => b.have / b.all.length - a.have / a.all.length || b.have - a.have);
   return `<div class="view-head"><h2>${esc(T.colTitle)}</h2><span class="end"><span class="overline">${esc(fill(T.colOwned, { n: owned.size }))}</span>${pagerHtml("collection")}</span></div>
-    <div class="sets" data-paged="collection">${started
+    <div class="sets" data-paged="collection" data-pack>${started
       .map((g) => {
         const pct = Math.round((g.have / g.all.length) * 100);
         const sorted = [...g.all].sort((a, b) => Number(owned.has(fold(b.n))) - Number(owned.has(fold(a.n))) || a.n.localeCompare(b.n));
-        return `<section class="set panel" data-peek="${esc(g.line)}" style="--pct:${pct / 100};--n:${g.all.length}">
+        return `<section class="set panel" data-peek="${esc(g.line)}" data-done="${g.have === g.all.length ? 1 : 0}" style="--pct:${pct / 100};--n:${g.all.length}">
           <div class="set-head"><span class="name">${esc(g.line)}</span><span class="frac"><b>${g.have}</b>/${g.all.length}</span></div>
           <div class="progress"><i></i></div>
           <div class="tiles">${sorted.map((s) => tile(s, markOf(s, exact, pats), false, owned.has(fold(s.n)) ? "" : "missing")).join("")}</div>
         </section>`;
       })
-      .join("")}</div>`;
+      .join("")}</div>
+    <svg class="wires" aria-hidden="true"></svg><div class="terminal" aria-hidden="true" hidden><b>${started.filter((g) => g.have === g.all.length).length}</b>/${started.length}</div>`;
 }
 
 function shopsHtml(list) {
@@ -651,6 +716,264 @@ function statsHtml(rows) {
 
 let agentPick = null;
 let agentBoardData = null;
+// ---------- the agent's coating: an original motif per agent, a tiling SVG used as a mask ----------
+// Each agent gets one motif family and its own parameters (COATS), drawn from who the agent is; the
+// UUID seeds the randomness, so a card draws the same every time. An agent Riot adds later falls back
+// to its role's family (ROLE_COATS). The SVG is white on transparent: CSS gives it the colour.
+
+const coatRng = (seed) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const c1 = (n) => Math.round(n * 10) / 10;
+const span = (r, [a, b]) => a + r() * (b - a);
+const alpha = (r, lo = 0.35) => c1(lo + r() * (1 - lo));
+const rad = (deg) => (deg * Math.PI) / 180;
+const pt = (x, y) => `${c1(x)},${c1(y)}`;
+const sq = (x, y, s, o) => `<rect x='${c1(x - s / 2)}' y='${c1(y - s / 2)}' width='${c1(s)}' height='${c1(s)}' fill='#fff' stroke='none' fill-opacity='${o}'/>`;
+
+/** A seamless tile: the drawing repeated at the eight neighbouring offsets, so shapes crossing an edge wrap. */
+function coatTile(W, H, body, w = 1.1) {
+  const uses = [-W, 0, W].flatMap((x) => [-H, 0, H].map((y) => `<use href='#m' x='${x}' y='${y}'/>`)).join("");
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}'><defs><g id='m' fill='none' stroke='#fff' stroke-width='${w}' stroke-linecap='square' stroke-linejoin='miter'>${body}</g></defs>${uses}</svg>`;
+  return { url: `url('data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, "%27")}')`, W, H };
+}
+
+const MOTIFS = {
+  /** Straight strokes: wind dashes, bolts (zig), cracks (jag), tripwires (nodes), struck marks (cross). */
+  lines(r, { S = 200, n = 30, len = [12, 40], angle = 0, jitter = 6, kinks = 0, amp = 0, zig = false, nodes = 0, cross = false, w }) {
+    let out = "";
+    for (let i = 0; i < n; i++) {
+      const x = r() * S, y = r() * S, L = span(r, len), a = rad(angle + (r() - 0.5) * 2 * jitter), o = alpha(r);
+      const ux = Math.cos(a), uy = Math.sin(a);
+      if (cross) {
+        const h = L / 2, b = a + Math.PI / 2;
+        out += `<path d='M${pt(x - ux * h, y - uy * h)}L${pt(x + ux * h, y + uy * h)}M${pt(x - Math.cos(b) * h, y - Math.sin(b) * h)}L${pt(x + Math.cos(b) * h, y + Math.sin(b) * h)}' stroke-opacity='${o}'/>`;
+        continue;
+      }
+      const pts = [];
+      for (let k = 0; k <= kinks + 1; k++) {
+        const t = k / (kinks + 1), edge = k === 0 || k === kinks + 1;
+        const side = edge ? 0 : zig ? (k % 2 ? 1 : -1) * amp * (0.6 + r() * 0.4) : (r() - 0.5) * 2 * amp;
+        pts.push(pt(x + ux * L * t - uy * side, y + uy * L * t + ux * side));
+      }
+      out += `<polyline points='${pts.join(" ")}' stroke-opacity='${o}'/>`;
+      if (r() < nodes) out += sq(x, y, 3, o) + sq(x + ux * L, y + uy * L, 3, o);
+    }
+    return coatTile(S, S, out, w);
+  },
+  /** Rings: sonar arcs, full ripples, tilted orbits (squash), reticles (ticks), scallops on a grid. */
+  rings(r, { S = 220, n = 5, radius = [14, 30], count = 3, step = 6, arc = 1, squash = 1, ticks = false, grid = 0, from = null, w }) {
+    let out = "";
+    const centres = grid
+      ? Array.from({ length: (S / grid) ** 2 }, (_, i) => [((i % (S / grid)) + (Math.floor(i / (S / grid)) % 2) * 0.5) * grid, Math.floor(i / (S / grid)) * grid])
+      : Array.from({ length: n }, () => [r() * S, r() * S]);
+    for (const [x, y] of centres) {
+      const R0 = span(r, radius), tilt = r() * 180, a0 = from ?? r() * Math.PI * 2;
+      for (let j = 0; j < count; j++) {
+        const R = R0 + j * step, o = grid ? c1(1 - j * 0.22) : alpha(r);
+        if (arc >= 1) out += `<ellipse cx='${c1(x)}' cy='${c1(y)}' rx='${c1(R)}' ry='${c1(R * squash)}' transform='rotate(${c1(tilt)} ${c1(x)} ${c1(y)})' stroke-opacity='${o}'/>`;
+        else {
+          const a1 = a0 + arc * Math.PI * 2;
+          out += `<path d='M${pt(x + R * Math.cos(a0), y + R * Math.sin(a0))}A${c1(R)},${c1(R)} 0 ${arc > 0.5 ? 1 : 0} 1 ${pt(x + R * Math.cos(a1), y + R * Math.sin(a1))}' stroke-opacity='${o}'/>`;
+        }
+      }
+      if (ticks) {
+        const R = R0 + (count - 1) * step;
+        out += [0, 90, 180, 270].map((d) => { const u = rad(d); return `<path d='M${pt(x + Math.cos(u) * (R - 4), y + Math.sin(u) * (R - 4))}L${pt(x + Math.cos(u) * (R + 7), y + Math.sin(u) * (R + 7))}'/>`; }).join("") + sq(x, y, 2.5, 1);
+      }
+    }
+    return coatTile(S, S, out, w);
+  },
+  /** Hexagonal cells, some missing, a few filled. */
+  cells(r, { size = 10, cols = 12, rows = 8, gap = 1.6, drop = 0.3, fill = 0.1, w }) {
+    const hw = Math.sqrt(3) * size, W = c1(hw * cols), H = c1(size * 1.5 * rows);
+    let out = "";
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++) {
+        if (r() < drop) continue;
+        const cx = i * hw + (j % 2) * (hw / 2), cy = j * size * 1.5, p = size - gap;
+        const d = Array.from({ length: 6 }, (_, k) => pt(cx + p * Math.cos(rad(60 * k - 90)), cy + p * Math.sin(rad(60 * k - 90)))).join("L");
+        const filled = r() < fill;
+        out += `<path d='M${d}Z' stroke-opacity='${alpha(r)}'${filled ? ` fill='#fff' fill-opacity='.35'` : ""}/>`;
+      }
+    return coatTile(W, H, out, w);
+  },
+  /** A lattice of segments: a square map grid, a diamond mesh, or triangular facets. */
+  lattice(r, { kind = "grid", step = 20, N = 10, keep = 0.8, knots = 0, fills = 0, w }) {
+    const tri = kind === "tri", h = tri ? (step * Math.sqrt(3)) / 2 : step;
+    const W = N * step, rows = tri ? 2 * Math.round((N * step) / (2 * h)) : N, H = c1(rows * h);
+    let out = "";
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < N; i++) {
+        if (kind === "diamond" && (i + j) % 2) continue;
+        const x = i * step + (tri && j % 2 ? step / 2 : 0), y = j * h;
+        const ends = kind === "grid" ? [[x + step, y], [x, y + step]] : kind === "diamond" ? [[x + step, y + step], [x - step, y + step]] : [[x + step, y], [x + step / 2, y + h], [x - step / 2, y + h]];
+        for (const [ex, ey] of ends) if (r() < keep) out += `<path d='M${pt(x, y)}L${pt(ex, ey)}' stroke-opacity='${alpha(r, 0.25)}'/>`;
+        if (tri && r() < fills) out += `<path d='M${pt(x, y)}L${pt(x + step, y)}L${pt(x + step / 2, y + h)}Z' fill='#fff' fill-opacity='${c1(0.12 + r() * 0.3)}' stroke='none'/>`;
+        if (r() < knots) out += kind === "grid" ? `<path d='M${pt(x - 4, y)}L${pt(x + 4, y)}M${pt(x, y - 4)}L${pt(x, y + 4)}' stroke-width='1.6'/>` : sq(x, y, 3.5, 1);
+      }
+    return coatTile(W, H, out, w);
+  },
+  /** Strands that wander and taper: tendrils, flames (short, upward), vines with leaves or thorns. */
+  curves(r, { S = 240, n = 8, len = 140, stepLen = 4, dir = 0, spread = 180, curl = 26, leaves = 0, thorns = 0, w = 1.1 }) {
+    let out = "";
+    for (let i = 0; i < n; i++) {
+      let x = r() * S, y = r() * S, a = rad(dir + (r() - 0.5) * spread);
+      const steps = Math.round(span(r, [len * 0.6, len]) / stepLen), pts = [[x, y]], o = alpha(r, 0.5);
+      for (let k = 0; k < steps; k++) {
+        a += rad((r() - 0.5) * curl);
+        x += Math.cos(a) * stepLen;
+        y += Math.sin(a) * stepLen;
+        pts.push([x, y]);
+        const nx = -Math.sin(a), ny = Math.cos(a), side = k % 2 ? 1 : -1;
+        if (leaves && k % 5 === 2 && r() < leaves) {
+          const tx = x + nx * side * 7 + Math.cos(a) * 4, ty = y + ny * side * 7 + Math.sin(a) * 4;
+          out += `<path d='M${pt(x, y)}Q${pt(x + nx * side * 7, y + ny * side * 7)} ${pt(tx, ty)}Q${pt(x + Math.cos(a) * 6, y + Math.sin(a) * 6)} ${pt(x, y)}Z' fill='#fff' fill-opacity='${c1(o * 0.6)}' stroke='none'/>`;
+        }
+        if (thorns && k % 3 === 1 && r() < thorns) out += `<path d='M${pt(x - Math.cos(a) * 2, y - Math.sin(a) * 2)}L${pt(x + nx * side * 6 + Math.cos(a) * 2, y + ny * side * 6 + Math.sin(a) * 2)}L${pt(x + Math.cos(a) * 2, y + Math.sin(a) * 2)}' fill='#fff' fill-opacity='${o}' stroke='none'/>`;
+      }
+      // Tapered: thick at the root, hair-thin at the tip.
+      const third = Math.ceil(pts.length / 3);
+      [1.8, 1, 0.45].forEach((k, part) => {
+        const seg = pts.slice(part * third, (part + 1) * third + 1);
+        if (seg.length > 1) out += `<polyline points='${seg.map(([px, py]) => pt(px, py)).join(" ")}' stroke-width='${c1(w * k)}' stroke-opacity='${o}' stroke-linecap='round' stroke-linejoin='round'/>`;
+      });
+    }
+    return coatTile(S, S, out, w);
+  },
+  /** Horizontal waves: a smooth swell, or a sharp waveform whose loudness varies along the line. */
+  waves(r, { W = 240, H = 200, rows = 8, amp = 6, k = 2, sharp = false, loud = 0, w }) {
+    let out = "";
+    for (let j = 0; j < rows; j++) {
+      const y0 = (j + 0.5) * (H / rows), ph = r() * Math.PI * 2, kk = sharp ? k * (2 + (j % 3)) : k, m = 1 + Math.floor(r() * 3), pts = [];
+      for (let x = 0; x <= W; x += sharp ? W / (kk * 4) : 3) {
+        const t = (x / W) * Math.PI * 2;
+        const env = loud ? 1 - loud + loud * Math.abs(Math.sin(t * m * 0.5 + ph)) : 1;
+        const wave = sharp ? [0, 1, 0, -1][Math.round((x / W) * kk * 4) % 4] : Math.sin(t * kk + ph);
+        pts.push(pt(x, y0 + wave * amp * env));
+      }
+      out += `<polyline points='${pts.join(" ")}' stroke-opacity='${alpha(r, 0.45)}'/>`;
+    }
+    return coatTile(W, H, out, w);
+  },
+  /** Shards: thin crystal slivers or broad angular facets; doubled leaves a shifted echo, like a rift. */
+  shards(r, { S = 220, n = 18, size = [16, 50], aspect = 0.3, angle = 0, jitter = 180, fill = 0.15, doubled = false, w }) {
+    let out = "";
+    for (let i = 0; i < n; i++) {
+      const x = r() * S, y = r() * S, L = span(r, size), Wd = L * aspect * (0.6 + r() * 0.6), a = rad(angle + (r() - 0.5) * 2 * jitter), o = alpha(r);
+      const ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux, skew = (r() - 0.5) * 0.6;
+      const p = [[x + ux * L * 0.5, y + uy * L * 0.5], [x - ux * L * 0.5 + nx * Wd * (0.5 + skew), y - uy * L * 0.5 + ny * Wd * (0.5 + skew)], [x - ux * L * 0.3 - nx * Wd * 0.5, y - uy * L * 0.3 - ny * Wd * 0.5]];
+      const d = `M${p.map(([px, py]) => pt(px, py)).join("L")}Z`;
+      out += `<path d='${d}' stroke-opacity='${o}' fill='#fff' fill-opacity='${c1(fill * o)}'/>`;
+      if (doubled) out += `<path d='${d}' transform='translate(4 -3)' stroke-opacity='${c1(o * 0.45)}'/>`;
+    }
+    return coatTile(S, S, out, w);
+  },
+  /** Points: four-point glints with dust, bubbles, or small diamonds. */
+  points(r, { S = 200, n = 30, shape = "star", size = [2, 7], dust = 0, w }) {
+    let out = "";
+    for (let i = 0; i < n; i++) {
+      const x = r() * S, y = r() * S, s = span(r, size), o = alpha(r);
+      if (shape === "star") out += `<path d='M${pt(x, y - s)}Q${pt(x, y)} ${pt(x + s, y)}Q${pt(x, y)} ${pt(x, y + s)}Q${pt(x, y)} ${pt(x - s, y)}Q${pt(x, y)} ${pt(x, y - s)}Z' fill='#fff' fill-opacity='${o}' stroke='none'/>`;
+      else if (shape === "bubble") out += `<circle cx='${c1(x)}' cy='${c1(y)}' r='${c1(s)}' stroke-opacity='${o}'${r() < 0.25 ? ` fill='#fff' fill-opacity='.3'` : ""}/>`;
+      else out += `<path d='M${pt(x, y - s)}L${pt(x + s * 0.6, y)}L${pt(x, y + s)}L${pt(x - s * 0.6, y)}Z' stroke-opacity='${o}'${r() < 0.4 ? ` fill='#fff' fill-opacity='${c1(o * 0.5)}'` : ""}/>`;
+    }
+    for (let i = 0; i < dust; i++) out += sq(r() * S, r() * S, 1.2, alpha(r, 0.2));
+    return coatTile(S, S, out, w);
+  },
+  /** A blast: rays thrown out of a few centres, with fragments. */
+  burst(r, { S = 240, n = 3, rays = [9, 14], inner = [6, 12], len = [16, 46], frags = 10, w }) {
+    let out = "";
+    for (let i = 0; i < n; i++) {
+      const x = r() * S, y = r() * S, k = Math.round(span(r, rays)), r0 = span(r, inner);
+      for (let j = 0; j < k; j++) {
+        const a = ((j + r() * 0.6) / k) * Math.PI * 2, L = span(r, len), o = alpha(r);
+        out += `<path d='M${pt(x + Math.cos(a) * r0, y + Math.sin(a) * r0)}L${pt(x + Math.cos(a) * (r0 + L), y + Math.sin(a) * (r0 + L))}' stroke-opacity='${o}'/>`;
+      }
+      for (let j = 0; j < frags; j++) {
+        const a = r() * Math.PI * 2, d = r0 + span(r, len) * (0.8 + r() * 0.5);
+        out += sq(x + Math.cos(a) * d, y + Math.sin(a) * d, 1.5 + r() * 3, alpha(r));
+      }
+    }
+    return coatTile(S, S, out, w);
+  },
+  /** Circuit traces on a grid, turning by 45 degrees, ending in pads. */
+  circuit(r, { N = 20, step = 10, n = 18, len = [4, 12], pads = "round", w }) {
+    const S = N * step, dirs = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+    let out = "";
+    for (let i = 0; i < n; i++) {
+      let x = Math.floor(r() * N) * step, y = Math.floor(r() * N) * step, d = Math.floor(r() * 4) * 2;
+      const pts = [pt(x, y)], o = alpha(r, 0.5), steps = Math.round(span(r, len));
+      for (let k = 0; k < steps; k++) {
+        if (r() < 0.25) d = (d + (r() < 0.5 ? 1 : 7)) % 8;
+        x += dirs[d][0] * step;
+        y += dirs[d][1] * step;
+        pts.push(pt(x, y));
+      }
+      out += `<polyline points='${pts.join(" ")}' stroke-opacity='${o}'/>`;
+      out += pads === "round" ? `<circle cx='${c1(x)}' cy='${c1(y)}' r='2.6' stroke-opacity='${o}'/>` : sq(x, y, 4, o);
+    }
+    return coatTile(S, S, out, w);
+  },
+};
+
+/** Every current agent, keyed by lowercase name: a family and the parameters that make it theirs. */
+const COATS = {
+  astra: ["points", { n: 26, shape: "star", size: [2, 8], dust: 40 }], // a star chart: glints and dust
+  breach: ["lines", { n: 9, len: [60, 120], angle: 8, jitter: 25, kinks: 7, amp: 5 }], // fault lines through rock
+  brimstone: ["lattice", { kind: "grid", step: 24, N: 9, keep: 0.55, knots: 0.12 }], // a strike map with target crosses
+  chamber: ["rings", { S: 192, grid: 32, radius: [15, 15], count: 3, step: 4.5, arc: 0.5, from: Math.PI }], // deco scallops
+  clove: ["points", { n: 24, shape: "diamond", size: [3, 7], dust: 18 }], // small diamonds drifting
+  cypher: ["lines", { n: 10, len: [90, 170], angle: 0, jitter: 90, nodes: 1, w: 0.8 }], // tripwires pinned at both ends
+  deadlock: ["lattice", { kind: "diamond", step: 14, N: 14, keep: 0.82, knots: 0.07, w: 0.8 }], // nanowire mesh, knotted
+  fade: ["curves", { n: 7, len: 170, curl: 30, dir: -100, spread: 120, w: 1.3 }], // tendrils that taper to nothing
+  gekko: ["points", { S: 210, n: 30, shape: "bubble", size: [2, 9] }], // globules
+  harbor: ["waves", { rows: 9, amp: 5, k: 2 }], // a slow swell
+  hush: ["rings", { n: 6, radius: [16, 34], count: 2, step: 7, squash: 0.32 }], // tilted orbits, things held in the air
+  iso: ["cells", { size: 15, cols: 8, rows: 8, gap: 2.4, drop: 0.45, fill: 0.04 }], // a broken energy shield
+  jett: ["lines", { n: 44, len: [10, 48], angle: -14, jitter: 4, w: 0.9 }], // wind, fine and fast
+  "kay/o": ["circuit", { N: 24, step: 8, n: 26, len: [3, 9], pads: "square", w: 0.9 }], // dense machine traces, square pads
+  killjoy: ["circuit", { N: 18, step: 12, n: 14, len: [6, 14], pads: "round" }], // looser traces, round solder pads
+  miks: ["waves", { rows: 7, amp: 7, k: 3, sharp: true, loud: 0.8, w: 0.9 }], // a waveform, loud and quiet
+  neon: ["lines", { n: 14, len: [40, 80], angle: -8, jitter: 8, kinks: 5, amp: 6, zig: true }], // electric bolts
+  omen: ["shards", { n: 14, size: [24, 64], aspect: 0.4, jitter: 180, fill: 0.18 }], // broad shadow shards
+  phoenix: ["curves", { n: 16, len: 46, stepLen: 3, curl: 40, dir: -90, spread: 40, w: 1.2 }], // short flames flicking up
+  raze: ["burst", { n: 3, rays: [10, 15], len: [14, 44], frags: 12 }], // blasts and fragments
+  reyna: ["shards", { n: 22, size: [14, 44], aspect: 0.18, angle: -90, jitter: 14, fill: 0.25 }], // upright crystals
+  sage: ["lattice", { kind: "tri", step: 22, N: 10, keep: 0.6, fills: 0.12 }], // ice facets
+  skye: ["curves", { n: 8, len: 150, curl: 22, dir: -70, spread: 90, leaves: 0.8, w: 1 }], // vines in leaf
+  sova: ["rings", { n: 4, radius: [10, 22], count: 4, step: 8, arc: 0.28 }], // recon arcs
+  tejo: ["rings", { n: 4, radius: [8, 12], count: 2, step: 7, ticks: true }], // target reticles
+  veto: ["lines", { n: 22, len: [8, 14], cross: true, jitter: 10, angle: 45 }], // struck out: small crosses
+  viper: ["cells", { size: 9, cols: 14, rows: 12, gap: 1.4, drop: 0.3, fill: 0.14 }], // small toxic cells
+  vyse: ["curves", { n: 7, len: 160, curl: 18, dir: 20, spread: 160, thorns: 0.9, w: 1 }], // razor vines with thorns
+  waylay: ["shards", { n: 30, size: [22, 72], aspect: 0.07, angle: -32, jitter: 3, fill: 0.4 }], // prism slivers of light
+  yoru: ["shards", { n: 12, size: [20, 50], aspect: 0.3, angle: 24, jitter: 35, fill: 0.08, doubled: true }], // rifts with an echo
+};
+/** An agent Riot adds later gets its role's family; the UUID still makes it its own. */
+const ROLE_COATS = {
+  duelist: ["lines", { n: 34, len: [12, 44], angle: -20, jitter: 6 }],
+  initiator: ["rings", { n: 4, radius: [10, 22], count: 3, step: 8, arc: 0.35 }],
+  controller: ["curves", { n: 8, len: 150, curl: 20, dir: 0, spread: 360 }],
+  sentinel: ["lattice", { kind: "diamond", step: 16, N: 12, keep: 0.7, knots: 0.05 }],
+};
+
+const coatCache = new Map();
+/** The agent's coating: `{ url, W, H }`, a white-on-transparent tile to use as a mask. */
+function agentCoat(a) {
+  if (coatCache.has(a.id)) return coatCache.get(a.id);
+  const [family, params] = COATS[a.name.toLowerCase()] ?? ROLE_COATS[(a.role ?? "").toLowerCase()] ?? ROLE_COATS.sentinel;
+  const seed = parseInt(a.id.replace(/-/g, "").slice(0, 8), 16) || 1;
+  const coat = MOTIFS[family](coatRng(seed), params);
+  coatCache.set(a.id, coat);
+  return coat;
+}
+
+export { agentCoat, COATS };
+
 const agentVars = (a) => {
   const [c1 = "313244", c2 = "11111b", c3 = c1] = a.colors ?? [];
   return `--a1:#${c1};--a2:#${c2};--a3:#${c3};`;
@@ -660,15 +983,16 @@ const num = (x, d = 0) => (typeof x === "number" && !Number.isNaN(x) ? x.toFixed
 
 function agentCard(a, top) {
   const s = a.stats;
-  return `<button class="ag-card" data-flex="${esc(a.id)}" style="${agentVars(a)}" aria-label="${esc(`${T.agFlex}: ${a.name}`)}">
-    <span class="ag-bgc"></span><span class="ag-word" style="background-image:url('${esc(a.background)}')"></span>
+  const coat = agentCoat(a);
+  return `<button class="ag-card" data-flex="${esc(a.id)}" style="${agentVars(a)}--coat:${coat.url};--coat-size:${coat.W}px ${coat.H}px" aria-label="${esc(`${T.agFlex}: ${a.name}`)}">
+    <span class="ag-bgc"></span><span class="ag-word" style="background-image:url('${esc(a.background)}')"></span><span class="ag-holo"></span>
     <img class="ag-por" alt="" src="${esc(a.portrait)}">
     <span class="ag-top"><span class="ag-role">${a.roleIcon ? `<img alt="" src="${esc(a.roleIcon)}">` : ""}${esc(a.role ?? "")}</span>${top ? `<span>${esc(T.agTop)}</span>` : ""}</span>
     ${s ? `<span class="ag-badge"><small>${esc(T.agGames)}</small><b>${s.games}</b></span>` : ""}
     <span class="ag-foot"><span class="ag-name">${esc(a.name)}</span>
       ${s ? `<span class="ag-line">${esc(T.agWin)} ${pct(s.winRate)} · ${esc(T.agKd)} ${num(s.kd, 2)}</span><span class="ag-bar"><i style="--w:${s.winRate}"></i></span>` : `<span class="ag-line">${esc(fill(T.agNoGames, { agent: a.name }))}</span>`}
     </span>
-    <span class="ag-sheen"></span><span class="ag-foil"></span>
+    <span class="ag-sheen"></span><span class="ag-rim"></span>
   </button>`;
 }
 
@@ -1654,7 +1978,7 @@ function shell() {
       <nav class="tabs" aria-label="sections"><i class="pill" aria-hidden="true"></i>${SECTIONS.map((k) => `<button data-section="${k}" title="${esc(T[`nav${k[0].toUpperCase()}${k.slice(1)}`])}">${ICON[k]()}${roll(T[`nav${k[0].toUpperCase()}${k.slice(1)}`])}</button>`).join("")}</nav>
       <div class="results suggest" id="suggest"></div>
     </section>
-    <section class="margin"><div class="today panel" id="today"></div><div class="reset panel"><span class="lbl"></span><div class="clock" role="timer"><span class="sr"></span>${["h", "m", "s"].map((u) => `<div class="unit" aria-hidden="true"><b class="num" data-u="${u}"></b><small>${esc(T[{ h: "actHours", m: "actMinutes", s: "actSeconds" }[u]])}</small></div>`).join("")}</div><div class="day" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--k:${(i / 23).toFixed(3)}"></i>`).join("")}<span class="fx"><span class="lane"><span class="sweep"></span></span><span class="edge"><b class="trail"></b><b class="glow"></b><b class="spark" style="--dx:-28px;--dy:-10px;--t:0.9s;--dl:-0.00s;--z:2px"></b><b class="spark" style="--dx:-23px;--dy:-41px;--t:1.6s;--dl:-0.37s;--z:5px"></b><b class="spark" style="--dx:13px;--dy:-63px;--t:1.3s;--dl:-0.74s;--z:4px"></b><b class="spark" style="--dx:28px;--dy:-21px;--t:1.0s;--dl:-1.11s;--z:3px"></b><b class="spark" style="--dx:-37px;--dy:-36px;--t:1.7s;--dl:-1.48s;--z:2px"></b><b class="spark" style="--dx:-6px;--dy:-69px;--t:1.4s;--dl:-1.85s;--z:5px"></b><b class="spark" style="--dx:24px;--dy:-32px;--t:1.1s;--dl:-0.32s;--z:4px"></b><b class="spark" style="--dx:-51px;--dy:-26px;--t:1.8s;--dl:-0.69s;--z:3px"></b><b class="spark" style="--dx:-28px;--dy:-69px;--t:1.5s;--dl:-1.06s;--z:2px"></b><b class="spark" style="--dx:15px;--dy:-43px;--t:1.2s;--dl:-1.43s;--z:5px"></b><b class="spark" style="--dx:54px;--dy:-31px;--t:0.9s;--dl:-1.80s;--z:4px"></b><b class="spark" style="--dx:-21px;--dy:-26px;--t:1.6s;--dl:-0.27s;--z:3px"></b><b class="spark" style="--dx:2px;--dy:-50px;--t:1.3s;--dl:-0.64s;--z:2px"></b><b class="spark" style="--dx:46px;--dy:-49px;--t:1.0s;--dl:-1.01s;--z:5px"></b><b class="spark" style="--dx:-32px;--dy:-21px;--t:1.7s;--dl:-1.38s;--z:4px"></b><b class="spark" style="--dx:-14px;--dy:-53px;--t:1.4s;--dl:-1.75s;--z:3px"></b></span></span></div></div></section>
+    <section class="margin"><div class="today panel" id="today"></div><div class="reset panel"><span class="lbl"></span><div class="clock" role="timer"><span class="sr"></span>${["h", "m", "s"].map((u) => `<div class="unit" aria-hidden="true"><b class="num" data-u="${u}"></b><small>${esc(T[{ h: "actHours", m: "actMinutes", s: "actSeconds" }[u]])}</small></div>`).join("")}</div><div class="day" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--k:${(i / 23).toFixed(3)}"></i>`).join("")}<span class="fx"><span class="lane"><span class="sweep"></span></span><span class="edge"><b class="heat"></b>${Array.from({ length: 9 }, (_, i) => `<b class="chip${i % 3 === 2 ? " hot" : ""}" style="--y:${Math.floor(i / 3) * 30}%;--dx:${80 + ((i * 47) % 300)}%;--dy:-${180 + ((i * 61) % 320)}%;--t:${(1.1 + ((i * 7) % 9) / 10).toFixed(1)}s;--dl:-${(i * 0.19).toFixed(2)}s"></b>`).join("")}</span></span></div></div></section>
     <section class="board-wrap"><div class="board" id="board"></div><div class="view" id="view" hidden></div></section>
     <div class="finder" id="finder" role="dialog" aria-modal="true" aria-label="${esc(T.actSearch)}" hidden>
       <div class="scrim" data-shut></div>
