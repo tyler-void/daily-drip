@@ -64,7 +64,7 @@ Nobody types a password or a cookie into Discord. Still, the server ends up hold
 
 ## Development
 
-`bun test`, `bun run typecheck`. The [spec](./Valorant%20Store%20Checker%20%E2%80%94%20Spec.md) is the design document and lists what has and has not been verified.
+`bun test`, `bun run typecheck`. The [spec](./Valorant%20Store%20Checker%20%E2%80%94%20Spec.md) is the design document and lists what has and has not been verified. Changes go through a pull request into `dev` (a test bot runs it), then a pull request from `dev` into `main`; [AGENTS.md](./AGENTS.md) describes the whole flow, for AI agents and people alike.
 
 ## Credits
 
