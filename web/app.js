@@ -968,11 +968,16 @@ function agentCoat(a) {
   const [family, params] = COATS[a.name.toLowerCase()] ?? ROLE_COATS[(a.role ?? "").toLowerCase()] ?? ROLE_COATS.sentinel;
   const seed = parseInt(a.id.replace(/-/g, "").slice(0, 8), 16) || 1;
   const coat = MOTIFS[family](coatRng(seed), params);
+  // Its drift: one tile per loop (so the loop is seamless), along the motif's own direction where it has
+  // one (Jett's wind sideways, Phoenix's flames upward), else a slow diagonal; quick for the restless ones.
+  const angle = params.angle ?? params.dir ?? (seed % 2 ? -45 : -135);
+  const sx = Math.round(Math.cos((angle * Math.PI) / 180)), sy = Math.round(Math.sin((angle * Math.PI) / 180));
+  const quick = { jett: 14, neon: 16, phoenix: 18, raze: 22, miks: 20, yoru: 26 }[a.name.toLowerCase()];
+  coat.drift = { x: (sx || 1) * coat.W, y: sy * coat.H, t: quick ?? 48 };
   coatCache.set(a.id, coat);
   return coat;
 }
 
-export { agentCoat, COATS };
 
 /** sRGB hex ("rrggbb") to OKLCH [L, C, h°] (Björn Ottosson's OKLab). */
 function oklch(hex) {
@@ -1016,7 +1021,7 @@ const num = (x, d = 0) => (typeof x === "number" && !Number.isNaN(x) ? x.toFixed
 function agentCard(a, top) {
   const s = a.stats;
   const coat = agentCoat(a);
-  return `<button class="ag-card" data-flex="${esc(a.id)}" style="${agentVars(a)}--coat:${coat.url};--coat-size:${coat.W}px ${coat.H}px" aria-label="${esc(`${T.agFlex}: ${a.name}`)}">
+  return `<button class="ag-card" data-flex="${esc(a.id)}" style="${agentVars(a)}--coat:${coat.url};--coat-size:${coat.W}px ${coat.H}px;--coat-dx:${coat.drift.x}px;--coat-dy:${coat.drift.y}px;--coat-t:${coat.drift.t}s" aria-label="${esc(`${T.agFlex}: ${a.name}`)}">
     <span class="ag-bgc"></span><span class="ag-word" style="background-image:url('${esc(a.background)}')"></span><span class="ag-holo"></span>
     <img class="ag-por" alt="" src="${esc(a.portrait)}">
     <span class="ag-top"><span class="ag-role">${a.roleIcon ? `<img alt="" src="${esc(a.roleIcon)}">` : ""}${esc(a.role ?? "")}</span>${top ? `<span>${esc(T.agTop)}</span>` : ""}</span>
@@ -2356,6 +2361,15 @@ function rogueLoop() {
     rogue.postMessage({ type: "heat", x: e.clientX / innerWidth, amp: 1.2 });
   }, { passive: true });
   document.addEventListener("pointerleave", () => rogue.postMessage({ type: "heat", x: -1, amp: 0 }));
+
+  // It keeps away from the agent card: the card's place (CSS px) goes to the worker twice a second while
+  // one is showing, and once more as none, so its lines fade out around it.
+  let lastAvoid = "";
+  setInterval(() => {
+    const rects = [...document.querySelectorAll(".ag-card")].map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => ({ x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }));
+    const key = JSON.stringify(rects);
+    if (key !== lastAvoid) rogue.postMessage({ type: "avoid", rects }), (lastAvoid = key);
+  }, 500);
 
   // It lunges: every so often a swirl opens where the pointer is (or anywhere, if it can't see one).
   let px = -1, py = -1;

@@ -724,22 +724,29 @@ html.lite .day .heat { animation: none; opacity: .85; }
 /* The pointer's light, and a foil that shifts with the tilt. */
 /* The coating: a motif drawn for this agent (agentCoat in app.js), behind the portrait and over the name art,
    in the agent's colours lifted toward white. At rest a blind print, barely there; held, it lights up in a pool
-   that follows the pointer while the colour runs through it with the tilt. Per frame only the mask and
-   background positions move. */
+   that follows the pointer while the colour runs through it with the tilt. The motif drifts on its own,
+   one tile per loop along the agent's direction (--cdx/--cdy, registered so they animate inside the mask
+   position without touching the tilt or the pool); still with reduced motion and in light mode. */
+@property --cdx { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --cdy { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes coat-drift { to { --cdx: var(--coat-dx); --cdy: var(--coat-dy); } }
 .ag-holo { position: absolute; inset: 0; z-index: -2; pointer-events: none; mix-blend-mode: screen; opacity: .38;
   background: linear-gradient(115deg, var(--h1), var(--h2) 28%, var(--ink) 42%, var(--h3) 58%, var(--h2) 78%, var(--h1)) calc(50% - var(--px, 0) * 45%) calc(50% - var(--py, 0) * 30%) / 300% 300%;
   -webkit-mask-image: var(--coat), linear-gradient(#000 0 0); mask-image: var(--coat), linear-gradient(#000 0 0);
   -webkit-mask-size: var(--coat-size), 100% 100%; mask-size: var(--coat-size), 100% 100%;
   -webkit-mask-repeat: repeat, no-repeat; mask-repeat: repeat, no-repeat;
-  -webkit-mask-position: calc(var(--px, 0) * -14px) calc(var(--py, 0) * -10px), 0 0; mask-position: calc(var(--px, 0) * -14px) calc(var(--py, 0) * -10px), 0 0;
+  -webkit-mask-position: calc(var(--px, 0) * -14px + var(--cdx)) calc(var(--py, 0) * -10px + var(--cdy)), 0 0; mask-position: calc(var(--px, 0) * -14px + var(--cdx)) calc(var(--py, 0) * -10px + var(--cdy)), 0 0;
   -webkit-mask-composite: source-in; mask-composite: intersect;
+  animation: coat-drift var(--coat-t, 48s) linear infinite;
   transition: opacity 520ms var(--ease-out-expo); }
+html.lite .ag-holo { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ag-holo { animation: none; } }
 /* Held: the second mask layer becomes a pool of light at the pointer (twice the card's size, so its position
    alone puts the centre under the pointer), with a floor at the rest level. */
 .ag-card.live .ag-holo { opacity: 1;
   -webkit-mask-image: var(--coat), radial-gradient(22% 20% at 50% 50%, #000, #000b 45%, #0006); mask-image: var(--coat), radial-gradient(22% 20% at 50% 50%, #000, #000b 45%, #0006);
   -webkit-mask-size: var(--coat-size), 200% 200%; mask-size: var(--coat-size), 200% 200%;
-  -webkit-mask-position: calc(var(--px, 0) * -14px) calc(var(--py, 0) * -10px), calc(50% - var(--px, 0) * 50%) calc(50% - var(--py, 0) * 50%); mask-position: calc(var(--px, 0) * -14px) calc(var(--py, 0) * -10px), calc(50% - var(--px, 0) * 50%) calc(50% - var(--py, 0) * 50%); }
+  -webkit-mask-position: calc(var(--px, 0) * -14px + var(--cdx)) calc(var(--py, 0) * -10px + var(--cdy)), calc(50% - var(--px, 0) * 50%) calc(50% - var(--py, 0) * 50%); mask-position: calc(var(--px, 0) * -14px + var(--cdx)) calc(var(--py, 0) * -10px + var(--cdy)), calc(50% - var(--px, 0) * 50%) calc(50% - var(--py, 0) * 50%); }
 /* Over everything: a broad, faint band of light on the laminate, and the 1px edge catching it. */
 .ag-sheen, .ag-rim { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 420ms var(--ease-out-expo); }
 .ag-sheen { mix-blend-mode: screen; background: linear-gradient(115deg, transparent 36%, color-mix(in oklab, var(--h3) 14%, transparent) 44%, color-mix(in oklab, var(--h1) 30%, transparent) 50%, color-mix(in oklab, var(--h2) 14%, transparent) 56%, transparent 64%) calc(50% - var(--px, 0) * 50%) 50% / 250% 100% no-repeat; }
