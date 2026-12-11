@@ -10,3 +10,8 @@ config/
 data/
 
 node_modules/
+
+# Local design-tool working files (review shots, briefs, tool hooks) and the full-size logo source
+.impeccable/
+.gemini/
+daily-drip.png
