@@ -1048,6 +1048,13 @@ const agentVars = (a) => {
 const pct = (x) => `${Math.round(x * 100)}%`;
 const num = (x, d = 0) => (typeof x === "number" && !Number.isNaN(x) ? x.toFixed(d) : "–");
 
+// Riot's agent mastery (Patch 13.06), read with the shop: a level per Act and a lifetime level. Its portrait
+// accents come at Act levels 4, 7 and 10 (and 10 stays the top through overlevel), so the display steps there.
+const masteryTier = (lv) => (lv >= 10 ? 3 : lv >= 7 ? 2 : lv >= 4 ? 1 : 0);
+/** The level an agent shows: this Act's, else its lifetime level; and which it is. */
+const masteryShown = (m) => (m?.act != null ? { lv: m.act, act: true } : m?.life != null ? { lv: m.life, act: false } : null);
+const masteryTitle = (a) => (a.mastery ? fill(T.agMasteryTitle, { act: a.mastery.act ?? "–", life: a.mastery.life ?? "–" }) : "");
+
 function agentCard(a, top) {
   const s = a.stats;
   const coat = agentCoat(a);
@@ -1055,7 +1062,12 @@ function agentCard(a, top) {
     <span class="ag-bgc"></span><span class="ag-word" style="background-image:url('${esc(a.background)}')"></span><span class="ag-holo"></span>
     <img class="ag-por" alt="" src="${esc(a.portrait)}">
     <span class="ag-top"><span class="ag-role">${a.roleIcon ? `<img alt="" src="${esc(a.roleIcon)}">` : ""}${esc(a.role ?? "")}</span>${top ? `<span>${esc(T.agTop)}</span>` : ""}</span>
-    ${s ? `<span class="ag-badge"><small>${esc(T.agGames)}</small><b>${s.games}</b></span>` : ""}
+    ${(() => {
+      // The mastery plate: this Act's level big, the lifetime level under it; the match count when Riot's levels aren't known.
+      const shown = masteryShown(a.mastery);
+      if (shown) return `<span class="ag-mastery" data-tier="${shown.act ? masteryTier(shown.lv) : 0}" title="${esc(masteryTitle(a))}"><small>${esc(shown.act ? T.agAct : T.agLifetime)}</small><b>${shown.lv}</b>${shown.act && a.mastery.life != null ? `<span>${esc(T.agLifetime)} ${a.mastery.life}</span>` : ""}</span>`;
+      return s ? `<span class="ag-mastery" data-tier="0"><small>${esc(T.agGames)}</small><b>${s.games}</b></span>` : "";
+    })()}
     <span class="ag-foot"><span class="ag-name">${esc(a.name)}</span>
       ${s ? `<span class="ag-line">${esc(T.agWin)} ${pct(s.winRate)} · ${esc(T.agKd)} ${num(s.kd, 2)}</span><span class="ag-bar"><i style="--w:${s.winRate}"></i></span>` : `<span class="ag-line">${esc(fill(T.agNoGames, { agent: a.name }))}</span>`}
     </span>
@@ -1083,8 +1095,10 @@ function agentsHtml(board) {
   if (!board.agents.length) return `<div class="view-note panel">${esc(T.statsNone)}</div>`;
   const pick = board.agents.find((a) => a.id === agentPick) ?? board.agents.find((a) => a.id === board.top) ?? board.agents[0];
   agentPick = pick.id;
+  // With Riot's levels on the board, a tile's corner number is always a level: no match counts beside them.
+  const masteryKnown = board.agents.some((a) => a.mastery);
   const list = board.agents
-    .map((a) => `<button class="ag-pick" data-agent="${esc(a.id)}" aria-current="${a.id === pick.id}" title="${esc(a.name)}" style="${agentVars(a)}">${a.icon ? `<img alt="" src="${esc(a.icon)}">` : esc(a.name.slice(0, 2))}${a.stats ? `<small>${a.stats.games}</small>` : ""}</button>`)
+    .map((a) => `<button class="ag-pick" data-agent="${esc(a.id)}" aria-current="${a.id === pick.id}" title="${esc([a.name, masteryTitle(a)].filter(Boolean).join(" · "))}" data-tier="${(() => { const sh = masteryShown(a.mastery); return sh?.act ? masteryTier(sh.lv) : 0; })()}" style="${agentVars(a)}">${a.icon ? `<img alt="" src="${esc(a.icon)}">` : esc(a.name.slice(0, 2))}${(() => { const sh = masteryShown(a.mastery); return sh ? `<small class="lv">${sh.lv}</small>` : a.stats && !masteryKnown ? `<small>${a.stats.games}</small>` : ""; })()}</button>`)
     .join("");
   return `<div class="view-head"><h2>${esc(T.agTitle)}</h2></div><div class="agents">
     ${agentCard(pick, pick.id === board.top)}
