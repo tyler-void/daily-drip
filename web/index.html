@@ -727,7 +727,7 @@ html.lite .day .heat { animation: none; opacity: .85; }
    that follows the pointer while the colour runs through it with the tilt. Per frame only the mask and
    background positions move. */
 .ag-holo { position: absolute; inset: 0; z-index: -2; pointer-events: none; mix-blend-mode: screen; opacity: .38;
-  background: linear-gradient(115deg, var(--h1), var(--h2) 28%, #fff 42%, var(--h3) 58%, var(--h2) 78%, var(--h1)) calc(50% - var(--px, 0) * 45%) calc(50% - var(--py, 0) * 30%) / 300% 300%;
+  background: linear-gradient(115deg, var(--h1), var(--h2) 28%, var(--ink) 42%, var(--h3) 58%, var(--h2) 78%, var(--h1)) calc(50% - var(--px, 0) * 45%) calc(50% - var(--py, 0) * 30%) / 300% 300%;
   -webkit-mask-image: var(--coat), linear-gradient(#000 0 0); mask-image: var(--coat), linear-gradient(#000 0 0);
   -webkit-mask-size: var(--coat-size), 100% 100%; mask-size: var(--coat-size), 100% 100%;
   -webkit-mask-repeat: repeat, no-repeat; mask-repeat: repeat, no-repeat;
