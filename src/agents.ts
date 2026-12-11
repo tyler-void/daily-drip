@@ -38,6 +38,8 @@ export interface BoardAgent {
   /** "rrggbb", valorant-api's gradient for this agent; empty if unknown. */
   colors: string[];
   stats: AgentStats | null;
+  /** Riot's agent mastery (Patch 13.06): this Act's level, last Act's, and the lifetime level; null if unknown. */
+  mastery: { act: number | null; prevAct: number | null; life: number | null } | null;
 }
 
 export interface AgentBoard {
@@ -86,7 +88,13 @@ export function statsOf(rows: MatchRow[]): AgentStats | null {
 }
 
 /** The dashboard for one player: owned agents (from Riot, else starters + played), each with its numbers. */
-export function agentBoard(names: CatalogNames | null | undefined, owned: string[] | null | undefined, rows: MatchRow[], puuid: string | null): AgentBoard {
+export function agentBoard(
+  names: CatalogNames | null | undefined,
+  owned: string[] | null | undefined,
+  rows: MatchRow[],
+  puuid: string | null,
+  mastery: Record<string, { act: number | null; prevAct: number | null; life: number | null }> | null | undefined = null,
+): AgentBoard {
   const byId = names?.agents ?? {};
   const idOfName = new Map(Object.entries(byId).map(([id, name]) => [name.toLowerCase(), id]));
   const mine = puuid ? rows.filter((r) => r.puuid === puuid) : [];
@@ -112,6 +120,7 @@ export function agentBoard(names: CatalogNames | null | undefined, owned: string
       background: `${MEDIA}agents/${id}/background.png`,
       colors: look?.colors ?? [],
       stats: statsOf(played.get(id) ?? []),
+      mastery: mastery?.[id] ?? null,
     };
   });
   agents.sort((a, b) => (b.stats?.games ?? 0) - (a.stats?.games ?? 0) || (b.stats?.winRate ?? 0) - (a.stats?.winRate ?? 0) || a.name.localeCompare(b.name));

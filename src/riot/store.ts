@@ -126,6 +126,40 @@ export async function fetchOwnedAgents(http: Http, session: Session, clientVersi
   return parseOwned(body);
 }
 
+/** An agent's mastery (Patch 13.06): its level this Act, last Act and over its lifetime; absent levels are null. */
+export interface AgentMastery {
+  act: number | null;
+  prevAct: number | null;
+  life: number | null;
+}
+
+/** Mastery levels by agent UUID (lowercase), from the "bloomline" answer. Undocumented by Riot; the community
+ *  decoded it (techchrism/valorant-api-docs issue #71): each Bonsai is an agent (BonsaiID = the agent's UUID),
+ *  Flourish.ShortLevel is this Act's level (missing if not played this Act), PreviousShortLevel last Act's,
+ *  LongLevel the lifetime level. Flourish.Points is not used: it doesn't track the levels consistently. */
+export function parseMastery(body: Record<string, unknown>): Record<string, AgentMastery> {
+  const out: Record<string, AgentMastery> = {};
+  const level = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 1000 ? v : null);
+  for (const b of Array.isArray(body.Bonsais) ? (body.Bonsais as Array<Record<string, unknown>>) : []) {
+    if (typeof b?.BonsaiID !== "string") continue;
+    const f = (b.Flourish ?? {}) as Record<string, unknown>;
+    const m = { act: level(f.ShortLevel), prevAct: level(f.PreviousShortLevel), life: level(f.LongLevel) };
+    if (m.act !== null || m.prevAct !== null || m.life !== null) out[b.BonsaiID.toLowerCase()] = m;
+  }
+  return out;
+}
+
+export const masteryUrl = (session: Session) => `https://pd.${session.shard}.a.pvp.net/bloomline/v0/players/${session.puuid}`;
+
+/** The player's agent mastery levels, by agent UUID. */
+export async function fetchMastery(http: Http, session: Session, clientVersion: string): Promise<Record<string, AgentMastery>> {
+  const res = await http.request(masteryUrl(session), { headers: gameHeaders(session, clientVersion) });
+  if (res.status === 429) throw new RateLimitedError("agent mastery", parseRetryAfter(res.headers.get("retry-after")));
+  const body = await readJsonObject(res);
+  if (res.status !== 200 || !body) throw new UnexpectedResponseError(`agent mastery returned ${res.status}`);
+  return parseMastery(body);
+}
+
 /** E7: every offer's price. Only needed if E6 stops carrying prices. */
 export async function fetchOfferPrices(http: Http, session: Session, clientVersion: string): Promise<Record<string, number>> {
   const res = await http.request(offersUrl(session), { headers: gameHeaders(session, clientVersion) });
