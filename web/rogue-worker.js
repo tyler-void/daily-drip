@@ -24,6 +24,10 @@ const LEVELS = 9;
 
 let canvas = null, ctx = null, sim = null, running = false, timer = 0, dpr = 1, W = 0, H = 0;
 let heatX = -1, heatAmp = 0;
+// Places it keeps away from (CSS px rects from the page, such as the agent card): its lines fade out over a
+// soft margin around each, and drifters there are sent elsewhere.
+let avoid = [];
+const AVOID_MARGIN = 84;
 // From the design's tokens: ink-muted lavender for the cold lines, through accent, to spark teal.
 const STOPS = [[0, [108, 112, 134]], [0.45, [180, 190, 254]], [0.75, [203, 166, 247]], [1, [148, 226, 213]]];
 
@@ -271,6 +275,7 @@ function draw() {
   else if (form === "stream") drawStream();
   else drawRidge();
   ctx.globalAlpha = 1;
+  keepAway();
   // A message reads in every form: its own rectangle cleared and its letters drawn as isotherms.
   if (saying && form !== "iso") {
     const [x, y, w, h] = saying.px, a = Math.min(1, saying.t / 1.4, Math.max(0, 7.5 - saying.t));
@@ -285,6 +290,22 @@ function draw() {
     ctx.restore();
   }
 }
+
+/** Erase its lines around the places it keeps away from, fading in over the margin (eight nested rects). */
+function keepAway() {
+  if (!avoid.length) return;
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.fillStyle = "#000";
+  ctx.globalAlpha = 0.3;
+  for (const r of avoid)
+    for (let k = 0; k < 8; k++) {
+      const m = AVOID_MARGIN * dpr * (1 - k / 8);
+      ctx.fillRect(r.x * dpr - m, r.y * dpr - m, r.w * dpr + 2 * m, r.h * dpr + 2 * m);
+    }
+  ctx.globalAlpha = 1;
+}
+/** Whether a canvas point (device px) is inside a place it keeps away from, margin included. */
+const shunned = (x, y) => avoid.some((r) => x > (r.x - AVOID_MARGIN) * dpr && x < (r.x + r.w + AVOID_MARGIN) * dpr && y > (r.y - AVOID_MARGIN) * dpr && y < (r.y + r.h + AVOID_MARGIN) * dpr);
 
 /** The colour of a temperature (0 cold to 1 hot), with an alpha; cached in buckets. */
 const BUCKETS = 6;
@@ -312,7 +333,7 @@ function drawDrift() {
     const p = parts[k];
     const x1 = p.x + (sample(u, p.x, p.y) / dx) * step, y1 = p.y + (sample(v, p.x, p.y) / dy) * step;
     p.life -= 1 / FPS;
-    if (p.life <= 0 || y1 < 0 || y1 > ny - 1 || Math.abs(x1 - p.x) > nx / 2) {
+    if (p.life <= 0 || y1 < 0 || y1 > ny - 1 || Math.abs(x1 - p.x) > nx / 2 || shunned(x1 * cw, H - (y1 + 0.5) * ch)) {
       parts[k] = spawn();
       continue;
     }
@@ -551,6 +572,8 @@ self.onmessage = (e) => {
   } else if (m.type === "shift") {
     if (fading === 0) fading = -1;
     if (m.to) shift(m.to);
+  } else if (m.type === "avoid") {
+    avoid = Array.isArray(m.rects) ? m.rects : [];
   } else if (m.type === "kick") {
     sim?.kick(m.x, m.y, m.s);
   } else if (m.type === "say") {
