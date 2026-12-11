@@ -7,6 +7,7 @@ colors:
   halo-2: "#f5c2e7"
   halo-3: "#cba6f7"
   spark: "#94e2d5"
+  gold: "#f9e2af"
   danger: "#f38ba8"
   ground: "#1e1e2e"
   ground-sunken: "#181825"
@@ -77,6 +78,11 @@ typography:
     fontSize: "13px"
     fontWeight: 600
     lineHeight: "16px"
+  input-phone:
+    fontFamily: "Geist, sans-serif"
+    fontSize: "16px"
+    fontWeight: 500
+    lineHeight: "24px"
   ui-compact:
     fontFamily: "Geist, sans-serif"
     fontSize: "12px"
@@ -220,6 +226,8 @@ Catppuccin Mocha neutrals as the room, the Enhalation halo trio as the only hous
 - **Spark Teal** (`spark`): one job, the "owned" flag (text, 10% fill, 40% rim). It is also the Halo's small fifth light.
 - **Danger Rose** (`danger`): the full board count, the remove-slot hover, the toast's error text, settings warnings and the danger button.
 
+- **Gold** (#f9e2af): only the agent card's match badge (top of its gradient) and the role line on the show-off stage; never text on the page.
+
 ### Neutral
 - **Ground** (`ground`): panels, board slots, small solid controls (stage close, play, player chips).
 - **Ground Sunken** (`ground-sunken`): result and shop tiles at rest.
@@ -252,7 +260,7 @@ Catppuccin Mocha neutrals as the room, the Enhalation halo trio as the only hous
 - **Title** (800, 23px, 1.1, -0.015em): skin-line names in results and collection sets; today's shop heading at clamp 24-34px; the 2x2 slot's name at clamp 22-36px.
 - **Body** (400, 14px/24px, tabular numerals everywhere): running text and notes.
 - **Body Strong** (600, 14px/18px): skin names on tiles, buttons, settings labels; board slot names at clamp 13-17px, one line with an ellipsis (a cell under 150px wraps the name at 13px instead).
-- **Input** (500, 18px/24px): the search field.
+- **Input** (500, 18px/24px): the search field; **Input Phone** (16px) on phones, the size that keeps iOS from zooming in on focus.
 - **Label** (Geist Mono 600, 11px/16px, 0.06-0.1em): headers, slot numbers, overlines and flags; uppercase with 0.08-0.1em for overlines, rarity chips and flags, sentence case with 0.06em for headers and countdown labels.
 - **Count** (Geist Mono 600, 14px, 0.06em): the n/25 counter's caption and fractions beside a Bricolage numeral.
 - **UI** (Geist 600, 13px/16px): tabs, the pager's next button and the watch action; **UI Compact** (12px) for the tabs on phones; a small board cell's wrapped name.
@@ -327,6 +335,12 @@ Quiet, solid controls; the only loud one is the lamp.
 - **Tabs:** a full-width rimmed strip, items divided by 1px rims, Geist 600 13px in ink-muted (12px on phones). The current tab is inverted (ink fill, ground-deep text). Hover is one surface pill that glides between items in 180ms; segments and player chips share the pill.
 
 - **Pager:** where a list turns pages, a rimmed strip in the section's header: previous (chevron), the page count in Geist Mono, and a next button that names what the next page starts with (a friend, a skin line), in Geist 600 13px. The wheel over the list and PageUp/PageDown turn pages too. Hidden when everything fits.
+
+- **Tabs:** each tab is an icon over its label (Geist 600, 13px; 12px on phones); when any label would not fit, all tabs show only their icons and keep the label as the name and tooltip. A section slides in from the console's side when its tab is chosen (a soft wipe, 560ms on the out-expo curve; a fade with reduced motion).
+- **Finder:** search opens over the page as a rimmed panel on a dark scrim (full screen on a phone): the field, the n/25 count and a close button on top, the results below, turning pages in one-screen mode and scrolling in the phone sheet. The console's search is a full-width button that opens it; "/" and an empty slot's "+" open it too. Esc clears what was typed, then closes it.
+
+### Agent Card (signature)
+The #1 agent as a squared card built from valorant-api's layers: the agent's gradient, its word art at 32% opacity, the full portrait standing on the bottom edge, a rarity-style hexagon badge with the match count, and the name in Bricolage uppercase over a dark fade. It leans toward the pointer (up to 12deg), its layers sliding at different depths with a pointer light and a foil sheen; reduced motion keeps it flat. Clicking it opens the show-off stage: the agent on a turning rig over a grid floor with rising sparks, its numbers floating beside it. Beside the card: the numbers as Bricolage figures in rimmed cells (wins and K/D at or above even turn teal), the best map and the last results as small win/loss squares, then the roster of owned agents as square portraits that turns pages.
 
 ### Board Slot (signature)
 A square cell of the 25-slot bento: mono slot number top left, the picture centred and contained, the name below. A hit burns in the skin-tinted warm core at 2x2; a watched name is set as large type (Bricolage clamp 28-56px) with up to three matching pictures in a strip. Empty slots show a large muted numeral and a plus that turns mauve and rotates 90deg on hover; clicking one starts a search. Adding a skin flies its picture from the result into its slot and draws the heart.
