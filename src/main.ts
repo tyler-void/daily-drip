@@ -323,6 +323,10 @@ const web =
             return snapshot ? [{ userId, name: riotNameOf(userId), snapshot }] : [];
           }),
         matches: () => matchLog.rows(),
+        puuidOf: (userId) => {
+          const s = standing(userId);
+          return s.kind === "none" ? null : s.puuid;
+        },
         settings: {
           get: (userId) => {
             const entry = state.recap.roster[userId];

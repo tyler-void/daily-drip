@@ -114,6 +114,18 @@ export function parseOwned(body: Record<string, unknown>): string[] {
   return [...new Set([...flat, ...byType].flatMap((e) => (typeof e?.ItemID === "string" ? [e.ItemID.toLowerCase()] : [])))];
 }
 
+/** Owned-items item type for agents. The five starting agents are free and may be missing from it. */
+export const AGENT_ITEM_TYPE = "01bb38e1-da47-4e6a-9b3d-945fe4655707";
+
+/** Owned agents' UUIDs (owned-items with the agent item type). */
+export async function fetchOwnedAgents(http: Http, session: Session, clientVersion: string): Promise<string[]> {
+  const res = await http.request(ownedUrl(session, AGENT_ITEM_TYPE), { headers: gameHeaders(session, clientVersion) });
+  if (res.status === 429) throw new RateLimitedError("owned agents", parseRetryAfter(res.headers.get("retry-after")));
+  const body = await readJsonObject(res);
+  if (res.status !== 200 || !body) throw new UnexpectedResponseError(`owned agents returned ${res.status}`);
+  return parseOwned(body);
+}
+
 /** E7: every offer's price. Only needed if E6 stops carrying prices. */
 export async function fetchOfferPrices(http: Http, session: Session, clientVersion: string): Promise<Record<string, number>> {
   const res = await http.request(offersUrl(session), { headers: gameHeaders(session, clientVersion) });

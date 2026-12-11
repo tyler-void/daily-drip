@@ -7,15 +7,16 @@
 // and kept in data/preview-palettes.json (gitignored), so later starts are instant.
 
 import { randomBytes } from "node:crypto";
-import { buildCatalogEntries } from "../src/catalog.ts";
+import { buildCatalogEntries, buildNames } from "../src/catalog.ts";
 import { serveHttp } from "../src/http.ts";
 import { createPalettes } from "../src/palette.ts";
 import { createWeb, makeToken, webKey, webSkins } from "../src/web.ts";
 
 const PORT = Number(process.env.PREVIEW_PORT ?? 8765);
 const get = async (path: string) => ((await (await fetch(`https://valorant-api.com/v1/${path}`)).json()) as { data: unknown }).data;
-const [weapons, tiers, themes] = await Promise.all([get("weapons"), get("contenttiers"), get("themes")]);
-const catalog = buildCatalogEntries(weapons as never, tiers as never, themes as never) as never;
+const [weapons, tiers, themes, mapList, agentList, ranks] = await Promise.all([get("weapons"), get("contenttiers"), get("themes"), get("maps"), get("agents?isPlayableCharacter=true"), get("competitivetiers")]);
+// The names (agents, maps, ranks) as the bot's catalog has them, so the agents page has its roster.
+const catalog = { ...(buildCatalogEntries(weapons as never, tiers as never, themes as never) as object), names: buildNames(mapList, agentList, ranks, weapons) } as never;
 const palettes = createPalettes("data/preview-palettes.json");
 
 let wishlist = ["Prime Vandal", "Reaver Knife", "Glitchpop Odin", "kuronami", "Elderflame Vandal", "Ion Sheriff", "RGX 11z Pro Classic", "Oni Phantom", "Champions 2025 Vandal"];
@@ -49,6 +50,8 @@ const web = createWeb({
   snapshotOf: () => snapshot() as never,
   shops: () => friends.map(([userId, name], i) => ({ userId, name, snapshot: snapshot(friendShops[i]) })) as never,
   matches: async () => matches as never,
+  // "you" are the first player in the fake match log, so the agents page has your numbers.
+  puuidOf: () => "p0",
   settings: {
     get: () => ({ recap, recapsOn: true, dead: false }),
     act: async (_user, action) => {

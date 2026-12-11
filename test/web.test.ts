@@ -46,6 +46,8 @@ test("a link is traded once for a session; the session works the API; the link a
   expect(((await add.json()) as { entries: string[]; today: string[] })).toMatchObject({ entries: ["Reaver Vandal"], today: ["Prime Classic"], offers: [{ name: "Prime Classic", vp: 875 }], owned: ["Reaver Knife"] });
   expect(await (await x.call("/api/shops", { headers: auth })).json()).toEqual([{ name: "tester", self: true, expiresAt: "2030-01-01T00:00:00.000Z", offers: [{ name: "Prime Classic", vp: 875 }] }]);
   expect((await x.call("/api/settings", { method: "POST", headers: auth, body: JSON.stringify({ action: "rm -rf" }) })).status).toBe(400);
+  // Agents: no names in this catalog, so no agents; the shape is there.
+  expect(await (await x.call("/api/agents", { headers: auth })).json()).toEqual({ agents: [], top: null, ownedKnown: false });
   expect(x.wishlist()).toEqual(["Reaver Vandal"]);
   const version = ((await (await x.call("/api/wishlist", { headers: auth })).json()) as { skins: string }).skins;
   const listRes = await x.call(`/api/skins?v=${version}`, { headers: auth });
