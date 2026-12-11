@@ -30,13 +30,24 @@ export interface ShopOffer {
   links?: OfferLinks | null;
 }
 
+export interface NightOffers {
+  expiresAt: string;
+  offers: (ShopOffer & { discountedVp: number | null; percent: number | null })[];
+}
+
+/** Which night market this is: its offers. Its end time is computed from "seconds left" and drifts by
+ *  milliseconds from fetch to fetch, so it can't tell two night markets apart; the offers can. */
+export function nightKey(night: NightOffers): string {
+  return night.offers.map((o) => o.levelUuid).sort().join(",");
+}
+
 export interface ShopSnapshot {
   fetchedAt: string;
   expiresAt: string;
   offers: ShopOffer[];
   hash: string;
   /** The Night Market while it runs; absent outside it and in snapshots saved before it was read. */
-  night?: { expiresAt: string; offers: (ShopOffer & { discountedVp: number | null; percent: number | null })[] } | null;
+  night?: NightOffers | null;
   /** Owned skins by name, read on the same run (owned items); absent when that call failed. */
   owned?: string[];
 }

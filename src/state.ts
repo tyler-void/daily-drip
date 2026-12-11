@@ -19,6 +19,8 @@ export interface State {
   /** Managed with /wishlist. null until set: then config/wishlist.json is imported once. */
   wishlist: string[] | null;
   lastSentHash: string | null;
+  /** The night market already posted (nightKey), so each one is posted once. */
+  lastNightSent?: string | null;
   lastSuccessAt: string | null;
   /** One per alert, so each is sent once; a successful run clears them all. */
   flags: AlertFlags;
@@ -72,6 +74,7 @@ export function emptyState(): State {
     snapshot: null,
     wishlist: null,
     lastSentHash: null,
+    lastNightSent: null,
     lastSuccessAt: null,
     flags: noAlerts(),
     accounts: {},

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { cookieDeadText } from "../src/alerts.ts";
 import type { Client } from "discord.js";
-import { alertMessage, CANNOT_DM, createPersonNotifier, DM_BLOCKED_NOTE, inviteUrl, previewMessage, shopMessage, wishlistMessage } from "../src/notify/discord.ts";
+import { alertMessage, CANNOT_DM, createPersonNotifier, DM_BLOCKED_NOTE, inviteUrl, nightHitMessage, nightMessage, previewMessage, shopMessage, wishlistMessage } from "../src/notify/discord.ts";
 import type { ShopSnapshot } from "../src/shop.ts";
 
 const OWNER = "123456789012345678";
@@ -224,4 +224,27 @@ test("previewMessage lists only skins with a video, names escaped, and pings no 
   const escaped = previewMessage({ ...withVideo, offers: [{ ...withVideo.offers[1]!, links: { ...withVideo.offers[1]!.links!, preview: "https://v.example/x.mp4" } }] });
   expect(escaped?.content).toStartWith("No \\*Video\\* (fully upgraded)");
   expect(previewMessage(snapshot)).toBeNull();
+});
+
+describe("the Night Market post", () => {
+  const night = {
+    expiresAt: "2026-12-28T23:59:59.000Z",
+    offers: [{ levelUuid: "a", name: "Cryostasis Classic", iconUrl: null, vp: 1775, tier: { name: "Premium", color: "d1548d" }, discountedVp: 1136, percent: 36 }],
+  };
+
+  test("names whose it is, pings them, counts down to its end, and shows full price, sale price and discount", () => {
+    const message = nightMessage(night, { userId: "42", ping: true, riotName: "Friend#0001" });
+    expect(message.content).toContain("<@42>");
+    expect(message.content).toContain("(Friend#0001)");
+    expect(message.content).toContain(`<t:${Date.parse(night.expiresAt) / 1000}:R>`);
+    expect(message.allowedMentions).toEqual({ users: ["42"] });
+    expect(message.embeds[0]?.description).toBe("~~1,775 VP~~ **1,136 VP** · -36%");
+    expect(message.components).toHaveLength(2);
+  });
+
+  test("a hit names the skins and pings only them", () => {
+    const message = nightHitMessage([night.offers[0]!], "42");
+    expect(message.content).toContain("**Cryostasis Classic**");
+    expect(message.allowedMentions).toEqual({ users: ["42"] });
+  });
 });

@@ -21,6 +21,8 @@ export interface MemberRuntime {
   snapshot: ShopSnapshot | null;
   wishlist: string[];
   lastSentHash: string | null;
+  /** The night market already posted (nightKey); absent in records from before it was posted. */
+  lastNightSent?: string | null;
   lastSuccessAt: string | null;
   /** The "link again" message went out; cleared by a successful run or a new link. */
   linkDeadNotified: boolean;

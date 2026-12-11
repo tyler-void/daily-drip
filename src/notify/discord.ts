@@ -16,7 +16,7 @@ import {
 } from "discord.js";
 import { log } from "../log.ts";
 import { DEFAULT_STRINGS, fill, S } from "../strings.ts";
-import type { ShopOffer, ShopSnapshot } from "../shop.ts";
+import type { NightOffers, ShopOffer, ShopSnapshot } from "../shop.ts";
 import type { Notifier } from "./notifier.ts";
 
 export interface DiscordMessage {
@@ -35,7 +35,7 @@ export interface DiscordMessage {
 export const SHOP_PREVIEW_MENU = "shop:preview";
 export const SHOP_WISH_MENU = "shop:wish";
 
-export function shopComponents(snapshot: ShopSnapshot): ActionRowBuilder<MessageActionRowComponentBuilder>[] {
+export function shopComponents(snapshot: Pick<ShopSnapshot, "offers">): ActionRowBuilder<MessageActionRowComponentBuilder>[] {
   const offers = snapshot.offers.filter((o) => o.name).slice(0, 25);
   if (offers.length === 0) return [];
   const options = offers.map((o) => ({ label: o.name.slice(0, 100), value: o.name.slice(0, 100), ...(o.vp !== null ? { description: vp(o.vp) } : {}) }));
@@ -74,6 +74,32 @@ export function shopMessage(snapshot: ShopSnapshot, holder?: ShopHolder): Discor
     allowedMentions: holder.ping ? { users: [holder.userId] } : { parse: [] },
     components,
   };
+}
+
+/**
+ * A member's Night Market: one card per skin with the full price struck through, the price they pay
+ * and the discount; the text counts down to its end. It pings them, like the shop after a reset.
+ */
+export function nightMessage(night: NightOffers, holder: ShopHolder): DiscordMessage {
+  const endsAt = Math.floor(Date.parse(night.expiresAt) / 1000);
+  const embeds = night.offers.map((o) => {
+    const card = offerEmbed(o);
+    if (o.discountedVp !== null && o.vp !== null) card.description = [fill(S().nightPrice, { full: vp(o.vp), price: vp(o.discountedVp), percent: o.percent ?? Math.round((1 - o.discountedVp / o.vp) * 100) }), card.description?.split("\n").slice(1).join("\n")].filter(Boolean).join("\n");
+    return card;
+  });
+  const riotId = holder.riotName ? ` (${escapeMarkdown(holder.riotName)})` : "";
+  return {
+    content: fill(S().nightOf, { who: `<@${holder.userId}>`, riotId, countdown: fill(S().nightEnds, { time: `<t:${endsAt}:R>` }) }),
+    embeds,
+    allowedMentions: holder.ping ? { users: [holder.userId] } : { parse: [] },
+    components: shopComponents(night),
+  };
+}
+
+export function nightHitMessage(hits: ShopOffer[], ownerId: string): DiscordMessage {
+  const names = hits.map((h) => `**${h.name}**`).join(", ");
+  const verb = hits.length === 1 ? S().isOne : S().areMany;
+  return { content: fill(S().nightHit, { who: `<@${ownerId}>`, names, verb }), embeds: [], allowedMentions: { users: [ownerId] } };
 }
 
 /**
@@ -268,6 +294,10 @@ export function createPersonNotifier(
       // Best-effort: the shop is already posted, and a failure here must not make the caller post it again.
       const previews = previewMessage(snapshot);
       if (previews) await target.send(previews).catch((err: unknown) => log.warn("could not post the preview videos", { error: err }));
+    },
+    async sendNight(night, wishlistHits) {
+      if (wishlistHits.length > 0) await dm(nightHitMessage(wishlistHits, userId));
+      await (await channel()).send(nightMessage(night, { userId, ping: true, riotName: riotName() }));
     },
     async sendAlert(text) {
       if (alerts === "channel") {

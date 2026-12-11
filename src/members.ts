@@ -94,6 +94,7 @@ export async function completeLink(
     snapshot: kept?.snapshot ?? null,
     wishlist: previous?.wishlist ?? [],
     lastSentHash: kept?.lastSentHash ?? null,
+    lastNightSent: kept?.lastNightSent ?? null,
     lastSuccessAt: kept?.lastSuccessAt ?? null,
     linkDeadNotified: false,
   };

@@ -4,7 +4,7 @@
 import type { WithLock } from "./lock.ts";
 import { log } from "./log.ts";
 import type { Notifier } from "./notify/notifier.ts";
-import type { ShopSnapshot } from "./shop.ts";
+import { nightKey, type ShopSnapshot } from "./shop.ts";
 import type { State } from "./state.ts";
 import { matchWishlist } from "./wishlist.ts";
 
@@ -14,6 +14,7 @@ export const SEND_RETRY_DELAYS_MS = [5_000, 15_000, 45_000];
 /** What a post reads and writes: the owner's state, or a member's record. */
 export interface PostState {
   lastSentHash: string | null;
+  lastNightSent?: string | null;
   wishlist: string[] | null;
 }
 
@@ -35,16 +36,38 @@ export async function postShop<S extends PostState>(deps: PostDeps<S>): Promise<
     await deps.afterFetch?.();
     if (snapshot.hash === deps.state.lastSentHash) {
       log.info("this shop was already sent; nothing to post");
-      return snapshot;
+    } else {
+      const hits = matchWishlist(snapshot.offers, deps.state.wishlist ?? []);
+      await withRetries(() => deps.notifier.sendShop(snapshot, hits), SEND_RETRY_DELAYS_MS, deps.sleep);
+      // Spec: lastSentHash is written only after Discord accepts the message.
+      deps.state.lastSentHash = snapshot.hash;
+      await deps.save(deps.state);
+      log.info("shop posted", { offers: snapshot.offers.map((o) => o.name), wishlistHits: hits.map((h) => h.name) });
     }
-    const hits = matchWishlist(snapshot.offers, deps.state.wishlist ?? []);
-    await withRetries(() => deps.notifier.sendShop(snapshot, hits), SEND_RETRY_DELAYS_MS, deps.sleep);
-    // Spec: lastSentHash is written only after Discord accepts the message.
-    deps.state.lastSentHash = snapshot.hash;
-    await deps.save(deps.state);
-    log.info("shop posted", { offers: snapshot.offers.map((o) => o.name), wishlistHits: hits.map((h) => h.name) });
+    await postNight(deps, snapshot);
     return snapshot;
   });
+}
+
+/**
+ * The Night Market, once per night market (spec: Night Market). Best-effort: the daily shop is already
+ * posted, so a failure here is logged and the next run tries again (lastNightSent is written only once
+ * Discord accepts the post).
+ */
+async function postNight<S extends PostState>(deps: PostDeps<S>, snapshot: ShopSnapshot): Promise<void> {
+  const night = snapshot.night;
+  if (!night?.offers.length || Date.parse(night.expiresAt) <= Date.now()) return;
+  const key = nightKey(night);
+  if (key === deps.state.lastNightSent) return;
+  try {
+    const hits = matchWishlist(night.offers, deps.state.wishlist ?? []);
+    await withRetries(() => deps.notifier.sendNight(night, hits), SEND_RETRY_DELAYS_MS, deps.sleep);
+    deps.state.lastNightSent = key;
+    await deps.save(deps.state);
+    log.info("night market posted", { offers: night.offers.map((o) => o.name), wishlistHits: hits.map((h) => h.name) });
+  } catch (err) {
+    log.warn("could not post the night market; the next run tries again", { error: err });
+  }
 }
 
 export async function withRetries<T>(fn: () => Promise<T>, delaysMs: number[], sleep = defaultSleep): Promise<T> {

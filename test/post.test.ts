@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { createLock } from "../src/lock.ts";
 import type { Notifier } from "../src/notify/notifier.ts";
 import { postShop, SEND_RETRY_DELAYS_MS, withRetries } from "../src/post.ts";
@@ -13,9 +13,14 @@ const snapshot = (hash = "today"): ShopSnapshot => ({
   hash,
 });
 
-function setup(sendFailures = 0) {
+const nightOffer = (name: string) => ({ ...offer(name), discountedVp: 1136, percent: 36 });
+const NIGHT = { expiresAt: "2099-12-28T23:59:59.000Z", offers: [nightOffer("Cryostasis Classic"), nightOffer("Bolt Frenzy")] };
+
+function setup(sendFailures = 0, nightFailures = 0) {
   const state = emptyState();
   const sent: Array<{ snapshot: ShopSnapshot; hits: ShopOffer[] }> = [];
+  const nights: Array<{ names: string[]; hits: string[] }> = [];
+  let nightFails = nightFailures;
   const sleeps: number[] = [];
   let saves = 0;
   let failures = sendFailures;
@@ -26,6 +31,13 @@ function setup(sendFailures = 0) {
         throw new Error("Discord 503");
       }
       sent.push({ snapshot: snap, hits });
+    },
+    sendNight: async (night, hits) => {
+      if (nightFails > 0) {
+        nightFails--;
+        throw new Error("Discord 503");
+      }
+      nights.push({ names: night.offers.map((o) => o.name), hits: hits.map((h) => h.name) });
     },
     sendAlert: async () => {},
   };
@@ -41,7 +53,7 @@ function setup(sendFailures = 0) {
       sleeps.push(ms);
     },
   };
-  return { deps, state, sent, sleeps, saves: () => saves };
+  return { deps, state, sent, nights, sleeps, saves: () => saves };
 }
 
 test("posts a new shop with the wishlist hits, then records it as sent", async () => {
@@ -88,4 +100,61 @@ test("withRetries returns the first success", async () => {
   );
   expect(result).toBe("ok");
   expect(calls).toBe(2);
+});
+
+describe("the Night Market", () => {
+  const withNight = (night: ShopSnapshot["night"]) => async () => ({ ...snapshot(), night });
+
+  test("is posted once, after the daily shop, with the wishlist hits in it", async () => {
+    const s = setup();
+    s.state.wishlist = ["cryostasis"];
+    s.deps.fetchShop = withNight(NIGHT);
+    await postShop(s.deps);
+    expect(s.sent).toHaveLength(1);
+    expect(s.nights).toEqual([{ names: ["Cryostasis Classic", "Bolt Frenzy"], hits: ["Cryostasis Classic"] }]);
+    // The next run (or a restart) sees the same night market: nothing more.
+    await postShop(s.deps);
+    expect(s.nights).toHaveLength(1);
+  });
+
+  test("is posted while the daily shop was already sent (the night market opened mid-day)", async () => {
+    const s = setup();
+    s.state.lastSentHash = "today";
+    s.deps.fetchShop = withNight(NIGHT);
+    await postShop(s.deps);
+    expect(s.sent).toHaveLength(0);
+    expect(s.nights).toHaveLength(1);
+  });
+
+  test("a new night market is posted again; the end time drifting between fetches is not new", async () => {
+    const s = setup();
+    s.deps.fetchShop = withNight(NIGHT);
+    await postShop(s.deps);
+    s.deps.fetchShop = withNight({ ...NIGHT, expiresAt: "2099-12-28T23:59:58.512Z" });
+    await postShop(s.deps);
+    expect(s.nights).toHaveLength(1);
+    s.deps.fetchShop = withNight({ ...NIGHT, offers: [nightOffer("Prime Vandal")] });
+    await postShop(s.deps);
+    expect(s.nights.map((n) => n.names)).toEqual([["Cryostasis Classic", "Bolt Frenzy"], ["Prime Vandal"]]);
+  });
+
+  test("a failed post does not fail the run, and the next run tries again", async () => {
+    const s = setup(0, 4);
+    s.deps.fetchShop = withNight(NIGHT);
+    await postShop(s.deps);
+    expect(s.sent).toHaveLength(1);
+    expect(s.nights).toHaveLength(0);
+    expect(s.state.lastNightSent ?? null).toBeNull();
+    await postShop(s.deps);
+    expect(s.nights).toHaveLength(1);
+  });
+
+  test("an ended or absent night market is not posted", async () => {
+    const s = setup();
+    s.deps.fetchShop = withNight({ ...NIGHT, expiresAt: "2020-01-01T00:00:00.000Z" });
+    await postShop(s.deps);
+    s.deps.fetchShop = withNight(null);
+    await postShop(s.deps);
+    expect(s.nights).toHaveLength(0);
+  });
 });
