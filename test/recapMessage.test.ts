@@ -158,6 +158,11 @@ test("coach tips: under the card with each player's mention and name; in the tex
   const coach = coachText(input)!;
   expect(coach.split("\n")).toEqual(["**Coach**", "<@111> · **Tyler** · Trade your entries.", "**friend1** · Hit more heads.", "-# From the match stats alone, written by Gemini."]);
   const card = withCard(recapMessage(input), new Uint8Array([1]), input);
+  const withRounds = { ...input, roundText: "**Tyler**\n🎯 3.0 hits a round" };
+  expect(recapMessage(withRounds).embeds[0]!.description).toContain("🎯 3.0 hits a round");
+  expect(withCard(recapMessage(withRounds), new Uint8Array([1]), withRounds).embeds[0]!.description).toStartWith("**Tyler**\n🎯 3.0 hits a round\n\n");
+  const long = { ...input, roundText: "x".repeat(5000) };
+  expect(withCard(recapMessage(long), new Uint8Array([1]), long).embeds[0]!.description).toHaveLength(4096);
   expect(card.embeds[0]!.description).toBe(coach);
   expect(recapMessage(input).embeds[0]!.description).toContain(coach);
   expect(coachText({ ...input, tips: {} })).toBeUndefined();

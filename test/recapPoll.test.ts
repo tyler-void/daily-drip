@@ -304,3 +304,34 @@ test("without friends in the match, a recap is as before", async () => {
   await x.poller.poll(x.recap.roster[OWNER]!, { sweep: false }); // p-friend is linked, but on the other team
   expect(x.recap.postedMatches[0]).not.toHaveProperty("friends");
 });
+
+test("the lines about their rounds: at first post and after the RR edit, for people with recaps on only, and the rounds aren't kept", async () => {
+  const kill = (victim: string) => ({ round: 0, time: 5, killer: "p-rando", victim, at: [0, 0] as [number, number], where: { "p-owner": [9000, 9000] as [number, number], "p-pal": [9000, 9000] as [number, number] } });
+  const base = match("m-1");
+  const stats = Object.fromEntries(["p-owner", "p-pal"].map((p) => [p, { dealt: 30, hits: [1, 2, 0] as [number, number, number], hitWho: 1, weapon: "Vandal", away: false }]));
+  const m: MatchRecap = { ...base, players: [player("p-owner"), player("p-pal"), player("p-rando", "Red")], roundLog: { rounds: [{ attackers: "Blue", winner: "Red", stats }], kills: [kill("p-pal")] } };
+  const roster: Roster = {};
+  turnOn(roster, OWNER, { kind: "owner", puuid: "p-owner" }, "Owner#1", new Date(T0 - 60 * MIN));
+  const rr: Record<string, RrUpdate[]> = {};
+  const seen: { recap: MatchRecap; where: string }[] = [];
+  const x = setup(roster, fakePd({ matches: [base], rr }), null, {
+    topUp: async () => m, // linked players' rounds come with HenrikDev's scores
+    linked: () => [{ discordUserId: FRIEND, discordUsername: "pal", puuid: "p-pal", riotName: "Pal#1", linked: true, region: null }] as never,
+    verdict: async (recap) => void seen.push({ recap, where: "verdict" }),
+    remember: (recap) => void seen.push({ recap, where: "remember" }),
+  });
+  await x.poller.poll(roster[OWNER]!, { sweep: false });
+  const lines = (d: DiscordMessage) => (d.embeds[0]!.description!.match(/🎯/g) ?? []).length;
+  expect(x.recap.postedMatches[0]!.friends).toEqual(["p-pal"]);
+  expect(lines(x.posts[0]!)).toBe(1);
+  expect(x.posts[0]!.embeds[0]!.description).toContain("**p-owner**\n🎯 3.0 hits a round");
+  expect(seen.map((s) => [s.where, Boolean(s.recap.roundLog)])).toEqual([["remember", true], ["verdict", false]]);
+  rr["p-owner"] = [rrUpdate("m-1", 21)];
+  x.advance(MIN);
+  await x.poller.poll(roster[OWNER]!, { sweep: false });
+  expect(x.edits).toHaveLength(1);
+  expect(x.edits[0]!.message.embeds[0]!.description).toContain("+21 RR");
+  expect(lines(x.edits[0]!.message)).toBe(1);
+  expect(seen.at(-1)).toMatchObject({ where: "remember" });
+  expect(seen.at(-1)!.recap.roundLog).toBeUndefined();
+});

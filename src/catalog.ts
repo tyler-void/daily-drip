@@ -19,7 +19,7 @@ export const AGENTS_URL = "https://valorant-api.com/v1/agents?isPlayableCharacte
 export const RANKS_URL = "https://valorant-api.com/v1/competitivetiers";
 export const DEFAULT_CATALOG_FILE = "data/catalog.json";
 /** Bump when the cached shape changes, so an older catalog.json is fetched again. */
-export const CATALOG_SCHEMA = 10;
+export const CATALOG_SCHEMA = 11;
 
 export interface GameVersion {
   version: string;
@@ -57,12 +57,22 @@ export interface CatalogNames {
   agentIcons?: Record<string, string>;
   /** Map splash URL, keyed like `maps`, for the recap card's backdrop. */
   mapArt?: Record<string, string>;
+  /** Each map's minimap and how game coordinates fall on it (0 to 1 across the image), keyed like `maps`. */
+  minimaps?: Record<string, Minimap>;
   /** Weapon name by lowercase weapon UUID (Riot's match data names guns by UUID). */
   weapons?: Record<string, string>;
   /** Each agent's ability names by slot (grenade C, ability1 Q, ability2 E = signature, ultimate X), by lowercase agent UUID. */
   abilities?: Record<string, Partial<Record<AbilitySlot, string>>>;
   /** Each agent's role and backdrop colours (valorant-api's gradient, "rrggbb"), by lowercase agent UUID. */
   agentLooks?: Record<string, { role: string | null; roleIcon: string | null; colors: string[] }>;
+}
+
+export interface Minimap {
+  url: string;
+  xMultiplier: number;
+  yMultiplier: number;
+  xAdd: number;
+  yAdd: number;
 }
 
 export type AbilitySlot = "grenade" | "ability1" | "ability2" | "ultimate";
@@ -233,7 +243,7 @@ export async function refreshCatalog(
       ...entries,
       prices: null,
       fandom,
-      names,
+      names: names ?? cached?.names ?? null, // old names beat none: recaps and round events are written with them
       // Retry next run rather than keep a catalog without links or names for the whole game version.
       incomplete: themes.data === null || fandom === null || names === null,
     };
@@ -265,7 +275,7 @@ function isThirdPartyOutage(err: unknown): boolean {
 
 /** valorant-api.com's maps, agents and competitive tiers -> the name tables recaps use. */
 export function buildNames(maps: unknown, agents: unknown, ranks: unknown, weapons?: unknown): CatalogNames {
-  const names: CatalogNames = { maps: {}, agents: {}, ranks: {}, agentIcons: {}, mapArt: {}, weapons: {}, abilities: {}, agentLooks: {} };
+  const names: CatalogNames = { maps: {}, agents: {}, ranks: {}, agentIcons: {}, mapArt: {}, minimaps: {}, weapons: {}, abilities: {}, agentLooks: {} };
   for (const w of asArray(weapons)) {
     const uuid = text(field(w, "uuid"));
     const name = text(field(w, "displayName"));
@@ -277,9 +287,15 @@ export function buildNames(maps: unknown, agents: unknown, ranks: unknown, weapo
     const path = text(field(map, "mapUrl"));
     const uuid = text(field(map, "uuid"));
     const art = text(field(map, "splash"));
+    const minimap = text(field(map, "displayIcon"));
+    const n = (key: string) => field(map, key);
+    const [xMultiplier, yMultiplier, xAdd, yAdd] = [n("xMultiplier"), n("yMultiplier"), n("xScalarToAdd"), n("yScalarToAdd")];
     for (const key of [path, uuid?.toLowerCase()]) {
       if (!key) continue;
       names.maps[key] = name;
+      if (minimap && typeof xMultiplier === "number" && xMultiplier !== 0 && typeof yMultiplier === "number" && typeof xAdd === "number" && typeof yAdd === "number") {
+        (names.minimaps as NonNullable<CatalogNames["minimaps"]>)[key] = { url: minimap, xMultiplier, yMultiplier, xAdd, yAdd };
+      }
       if (art) (names.mapArt as Record<string, string>)[key] = art;
     }
   }

@@ -31,6 +31,40 @@ export const DEFAULT_STRINGS = {
   praise: "👑 Praise",
   blame: "💀 Blame",
   coachMe: "🧠 Coach me",
+  // Round by round, under a recap: only what the data can say (hits landed, never shots fired).
+  /** {n} silly peeks in {rounds} rounds. */
+  peeks: "🤡 {n} silly peeks in {rounds} rounds",
+  peeksOne: "🤡 1 silly peek in {rounds} rounds",
+  /** {n}: the round. */
+  peekRound: "R{n}",
+  peekFirst: "first to die",
+  peekNoDamage: "0 damage",
+  peekAlone: "no teammate near",
+  /** {n}: the earlier round. */
+  peekSpot: "same corner as R{n}",
+  peekMore: "and {n} more",
+  /** {hits} a round without a shotgun, then the share by place. */
+  bulletsLanded: "🎯 {hits} hits a round · head {head}% · body {body}% · legs {legs}%",
+  /** {n}: rounds with hits on someone and no kill. */
+  bulletsNoKill: "rounds with hits and no kill: {n}",
+  bulletsShotgun: "rounds with a shotgun, not counted: {n}",
+  // /deaths
+  sideAttack: "Attack",
+  sideDefence: "Defence",
+  /** {who}, {map}. */
+  deathsTitle: "{who} on {map}: where it ended",
+  deathsMatches: "Matches: {n}",
+  deathsCount: "deaths: {n} · rounds: {rounds}",
+  deathsSilly: "silly: {n}",
+  deathsSpot: "in one spot: {n}",
+  keyDeath: "A death",
+  keySilly: "A silly peek: at least 3 of first to die, 0 damage, no teammate near, same corner again",
+  keySpot: "Dies here most (from 10 deaths up)",
+  deathsNone: "No deaths on record there yet. The map fills up as **{who}** plays.",
+  deathsNotOn: "The death map is only for people with recaps on. Turn them on in `/drip`.",
+  deathsNotOnThem: "That person doesn't have recaps on, so there's no death map of them.",
+  deathsNoMap: "The bot doesn't have that map's picture yet. Try again later.",
+  deathsFailed: "The map couldn't be drawn just now. Try again in a moment.",
   // Under a squad's verdict: something nobody on their team of five could do, by their agents' abilities.
   gapBlock: "🧩 Nobody on this team had a long smoke.",
   gapFind: "🧩 Nobody on this team could reveal where the enemy was.",
@@ -357,6 +391,7 @@ export const DEFAULT_STRINGS = {
   helpShopMenus: "Under each shop: **▶ Preview a skin** (only you see it) and **♥ Add to my wishlist**. Wishlist hits come to you by DM.",
   helpRecapsName: "Match recaps",
   helpRecapsOn: "With recaps on, a recap card goes in {channel} after each of your matches, with a coach's tip.",
+  helpDeaths: "`/deaths map: player:` · where someone with recaps on keeps dying on a map, and which deaths were silly peeks.",
   helpRecapsButtons: "Under each recap: **👑 Praise** · **💀 Blame** someone from that match · **🧠 Coach me** · **📖 Legend** (what every column and chip means).",
   helpRecapCommand: "`/recap player: match:` · a recap of anyone's recent match: pick the player, then the match from their list.",
   helpVerdictName: "Blame and praise",

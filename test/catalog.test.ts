@@ -212,7 +212,7 @@ test("buildNames: maps by Riot path and by UUID, agents by UUID, ranks from the 
   expect(names.agents).toEqual({ "add6443a-41bd-e414-f6ad-e58d267f4e95": "Jett" });
   expect(names.ranks).toEqual({ "0": "Unranked", "13": "Gold 2" });
   expect(names.agentLooks?.["add6443a-41bd-e414-f6ad-e58d267f4e95"]).toMatchObject({ colors: expect.any(Array) });
-  expect(buildNames(null, {}, [])).toEqual({ maps: {}, agents: {}, ranks: {}, agentIcons: {}, mapArt: {}, weapons: {}, abilities: {}, agentLooks: {} });
+  expect(buildNames(null, {}, [])).toEqual({ maps: {}, agents: {}, ranks: {}, agentIcons: {}, minimaps: {}, mapArt: {}, weapons: {}, abilities: {}, agentLooks: {} });
 });
 
 test("refreshCatalog: failing name lists leave names null and mark the catalog incomplete", async () => {
@@ -223,4 +223,27 @@ test("refreshCatalog: failing name lists leave names null and mark the catalog i
   const ok = await refreshCatalog(fakeHttp({ ...catalogRoutes, ...linkRoutes() }).http, GAME_VERSION, null, catalogFile);
   expect(ok?.names?.maps["/Game/Maps/Ascent/Ascent"]).toBe("Ascent");
   expect(ok?.incomplete).toBe(false);
+});
+
+test("minimaps come with how coordinates fall on them, and only when that's complete", () => {
+  const map = { uuid: "ABC", mapUrl: "/Game/Maps/X/X", displayName: "X", displayIcon: "https://media.valorant-api.com/x.png", xMultiplier: 0.0001, yMultiplier: -0.0001, xScalarToAdd: 0.5, yScalarToAdd: 0.6 };
+  const want = { url: map.displayIcon, xMultiplier: 0.0001, yMultiplier: -0.0001, xAdd: 0.5, yAdd: 0.6 };
+  expect(buildNames([map], [], []).minimaps).toEqual({ abc: want, "/Game/Maps/X/X": want });
+  expect(buildNames([{ ...map, xMultiplier: 0 }], [], []).minimaps).toEqual({}); // the range has none
+});
+
+test("refreshCatalog: when only a name list fails, the names it had stay, and the next run tries again", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "drip-names-"));
+  try {
+    for (const url of [MAPS_URL, AGENTS_URL, RANKS_URL]) {
+      const { http } = fakeHttp({ [WEAPONS_URL]: () => Response.json(weaponsData), [TIERS_URL]: () => Response.json(tiersData), [THEMES_URL]: () => Response.json(themesData), [MAPS_URL]: () => Response.json(mapsData), [AGENTS_URL]: () => Response.json(agentsData), [RANKS_URL]: () => Response.json(ranksData), ...linkRoutes, [url]: () => new Response("", { status: 503 }) });
+      const names = buildNames(mapsData, agentsData, ranksData);
+      const old = { schema: CATALOG_SCHEMA - 1, gameVersion: GAME_VERSION, fetchedAt: "", skins: {}, tiers: {}, prices: null, fandom: null, names, incomplete: false } as unknown as Catalog;
+      const next = await refreshCatalog(http, GAME_VERSION, old, join(dir, "catalog.json"));
+      expect(next?.names).toEqual(names);
+      expect(next?.incomplete).toBe(true);
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
