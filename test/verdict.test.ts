@@ -282,9 +282,18 @@ test("the facts name the signature and ultimate, the money, damage taken and whe
   expect(facts).toContain("damage per round dealt 100 and taken 141");
   expect(facts).toContain("hits on head/body/legs 20%/78%/2%");
   expect(facts).toContain("AFK rounds 1");
-  expect(facts).toContain("ZERO/point (their signature) 22 times, NULL/cmd (their ultimate) 2 times");
+  expect(facts).toContain("ZERO/point: used 22 times in 20 rounds. NULL/cmd: used 2 times in 20 rounds.");
   expect(facts).toContain("spent 2491 credits per round on average; most-held gun on pistol rounds Ghost, on eco rounds Classic, on buy rounds Vandal");
   expect(facts).toContain("Damage taken is mostly deaths");
   expect(facts).not.toContain("KAST");
   expect(traits(r, { ...p, abilities: { ...p.abilities!, ultimate: 0 } })).toEqual(expect.arrayContaining(["afk", "noUlt"]));
+});
+
+test("a squad's verdict says what nobody on the team could do, when it's true", () => {
+  const agents = { a: "Jett", b: "Raze", c: "Sova", d: "Killjoy", e: "Reyna" };
+  const names = { maps: {}, ranks: {}, agents };
+  const team = { ...recap, players: Object.keys(agents).map((id, i) => ({ ...P(id, "Blue", 100 + i), agentId: id })) };
+  const say = (r: MatchRecap) => verdictMessage(pickVerdict(r, ["a", "b"], "both")!, {}, null, {}, nameOf, names).content;
+  expect(say(team)).toContain("Nobody on this team had a long smoke.");
+  expect(say({ ...team, players: team.players.slice(0, 4) })).not.toContain("Nobody on this team");
 });

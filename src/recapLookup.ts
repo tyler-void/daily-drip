@@ -103,6 +103,8 @@ export interface LookupDeps {
   pd: PdApi | null;
   henrik: Henrik | null;
   cache?: MatchCache;
+  /** Adds the Performance Score to a match read through Riot, before it's judged (src/performance.ts). */
+  topUp?: (recap: MatchRecap) => Promise<MatchRecap>;
 }
 
 /** Which match: the Nth most recent (1 = latest), or a match ID (from the match picker). */
@@ -191,6 +193,18 @@ export async function matchById(matchId: string, people: Person[], deps: LookupD
   return recap;
 }
 
+/** matchById for a match about to be judged or coached: with its Performance Score where there is one. */
+export async function matchToJudge(matchId: string, people: Person[], deps: LookupDeps): Promise<MatchRecap | null> {
+  const recap = await matchById(matchId, people, deps);
+  return recap && scored(recap, deps);
+}
+
+async function scored(recap: MatchRecap, deps: LookupDeps): Promise<MatchRecap> {
+  const full = deps.topUp ? await deps.topUp(recap) : recap;
+  if (full !== recap) deps.cache?.set(full);
+  return full;
+}
+
 /** The picked match, with the target's RR when it's a competitive match and known. */
 export async function findMatch(target: Target, pick: MatchPick, deps: LookupDeps): Promise<Result<{ recap: MatchRecap; puuid: string; rr: Record<string, RrState> }>> {
   const puuid = targetPuuid(target);
@@ -206,9 +220,10 @@ export async function findMatch(target: Target, pick: MatchPick, deps: LookupDep
   } else {
     matchId = pick.matchId;
   }
-  const recap = known ?? (await details(target, matchId, deps));
-  if (!recap) return { ok: false, reason: "Couldn't find that match." };
-  if (!recap.players.some((p) => p.puuid === puuid)) return { ok: false, reason: `${targetName(target)} didn't play in that match.` };
+  const found = known ?? (await details(target, matchId, deps));
+  if (!found) return { ok: false, reason: "Couldn't find that match." };
+  if (!found.players.some((p) => p.puuid === puuid)) return { ok: false, reason: `${targetName(target)} didn't play in that match.` };
+  const recap = await scored(found, deps);
   const rr: Record<string, RrState> = {};
   if (recap.queue === "competitive") {
     const fromPd = await viaPd(target, deps, (pd, session) => pd.rr(session));

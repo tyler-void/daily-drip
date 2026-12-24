@@ -19,7 +19,7 @@ const answer = (items: unknown) =>
 test("the prompt has the numbers and marks who to coach, but never a Riot ID", () => {
   const { prompt, labels } = coachPrompt(recap, ["me"], names);
   expect(labels.get("me")).toBe("P1");
-  expect(prompt).toContain("P1 | (COACH) | team Blue | Jett | K/D/A 10/12/3 | ACS 180 | ADR 120 | hits head/body/legs 20%/n/a/n/a | damage taken per round n/a | AFK rounds n/a | first kills 2 | first deaths 4");
+  expect(prompt).toContain("P1 | (COACH) | team Blue | Jett | Duelist | K/D/A 10/12/3 | ACS 180 | ADR 120 | hits head/body/legs 20%/n/a/n/a | damage taken per round n/a | AFK rounds n/a | first kills 2 | first deaths 4");
   expect(prompt).not.toContain("KAST");
   expect(prompt).toContain("aces 1");
   expect(prompt).toContain("Competitive on Ascent, 23 rounds");
