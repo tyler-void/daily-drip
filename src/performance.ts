@@ -37,7 +37,7 @@ export async function withPerformance(recap: MatchRecap, henrik: Pick<Henrik, "m
     if (!other?.players.some((p) => p.perf != null)) return missed(recap);
     misses.delete(recap.matchId); // someone else may have given up waiting for this same answer
     const scored = new Map(other.players.map((p) => [p.puuid, p]));
-    return { ...recap, players: recap.players.map((p) => ({ ...p, perf: scored.get(p.puuid)?.perf ?? null, perfParts: scored.get(p.puuid)?.perfParts ?? null })) };
+    return { ...recap, ...(other.roundLog ? { roundLog: other.roundLog } : {}), players: recap.players.map((p) => ({ ...p, perf: scored.get(p.puuid)?.perf ?? null, perfParts: scored.get(p.puuid)?.perfParts ?? null })) };
   } catch (err) {
     log.info("no Performance Score for this match; ranking by ACS", { match: recap.matchId.slice(0, 8), error: err });
     return missed(recap);

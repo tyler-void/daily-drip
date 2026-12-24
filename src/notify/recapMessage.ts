@@ -34,6 +34,8 @@ export interface RecapInput {
   discordIds?: Record<string, string>;
   /** Riot IDs the bot knows (by PUUID), for players whose name the match data leaves blank. */
   riotNames?: Record<string, string>;
+  /** Silly peeks and bullets landed, for people with recaps on (src/notify/roundText.ts). */
+  roundText?: string;
   /** The coach's tip per tracked player (src/coach.ts), when there is one. */
   tips?: Record<string, string>;
 }
@@ -102,7 +104,7 @@ export function recapMessage(input: RecapInput): DiscordMessage {
   const coach = coachText(input);
   const embed: APIEmbed = {
     title: [headline, map, queueName(recap.queue), recap.lengthMinutes ? `${recap.lengthMinutes} ${S().minutes}` : ""].filter(Boolean).join(" · "),
-    description: [lines.join("\n"), coach].filter(Boolean).join("\n\n") || undefined,
+    description: [lines.join("\n"), input.roundText, coach].filter(Boolean).join("\n\n") || undefined,
     color,
     fields,
     footer: { text: `${S().matchFooter} ${recap.matchId.slice(0, 8)}${input.late ? ` · ${S().late}` : ""}` },
@@ -149,10 +151,10 @@ export const CARD_FILE = "recap.png";
 export function withCard(message: DiscordMessage, png: Uint8Array | null, input?: RecapInput): DiscordMessage {
   const embed = message.embeds[0];
   if (!png || !embed) return message;
-  const coach = input ? coachText(input) : undefined;
+  const words = [input?.roundText, input ? coachText(input) : undefined].filter(Boolean).join("\n\n");
   return {
     ...message,
-    embeds: [{ title: embed.title, color: embed.color, ...(coach ? { description: coach } : {}), image: { url: `attachment://${CARD_FILE}` }, footer: embed.footer, timestamp: embed.timestamp }],
+    embeds: [{ title: embed.title, color: embed.color, ...(words ? { description: words.slice(0, 4096) } : {}), image: { url: `attachment://${CARD_FILE}` }, footer: embed.footer, timestamp: embed.timestamp }],
     files: [{ attachment: Buffer.from(png), name: CARD_FILE }],
   };
 }

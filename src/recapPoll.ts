@@ -14,6 +14,7 @@ import type { CatalogNames } from "./catalog.ts";
 import type { Henrik } from "./henrik.ts";
 import { log } from "./log.ts";
 import { type RecapInput, type RrState, recapMessage, withCard } from "./notify/recapMessage.ts";
+import { roundText } from "./notify/roundText.ts";
 import type { DiscordMessage } from "./notify/discord.ts";
 import type { MatchRecap } from "./recap.ts";
 import type { Session } from "./riot/auth.ts";
@@ -71,8 +72,8 @@ export function createRecapPoller(deps: RecapPollDeps): RecapPoller {
   const now = () => deps.now?.() ?? Date.now();
   /** Match ID -> when it was first seen not ready (in memory: a restart just starts the 30 min again). */
   const notReadySince = new Map<string, number>();
-  /** Match ID -> the recap last posted, to rebuild the message when RR arrives. */
-  const recaps = new Map<string, MatchRecap>();
+  /** Match ID -> the recap last posted, to rebuild the message when RR arrives: without its rounds, which are large and already in words. */
+  const recaps = new Map<string, { recap: MatchRecap; words: string | undefined }>();
 
   /** The text recap, with the card image when it can be drawn. */
   async function build(input: RecapInput): Promise<DiscordMessage> {
@@ -176,7 +177,9 @@ export function createRecapPoller(deps: RecapPollDeps): RecapPoller {
     const rr = await collectRr(recap, tracked, now());
     const friends = friendsOf(recap, tracked);
     const shown = [...tracked, ...friends];
-    const message = await build({ recap, tracked: shown, rr, names: deps.names(), late, discordIds: discordIdsOf(tracked), riotNames: riotNamesOf(shown) });
+    const riotNames = riotNamesOf(shown);
+    const words = roundText(recap, tracked, deps.names(), riotNames);
+    const message = await build({ recap, roundText: words, tracked: shown, rr, names: deps.names(), late, discordIds: discordIdsOf(tracked), riotNames });
     const messageId = await deps.post(message);
     const posted: PostedMatch = {
       matchId: recap.matchId,
@@ -188,7 +191,7 @@ export function createRecapPoller(deps: RecapPollDeps): RecapPoller {
       late,
     };
     deps.recap.postedMatches = [posted, ...deps.recap.postedMatches].slice(0, MAX_POSTED_MATCHES);
-    recaps.set(recap.matchId, recap);
+    recaps.set(recap.matchId, { recap: { ...recap, roundLog: undefined }, words });
     deps.remember?.(recap, rr);
     await deps.save();
     log.info("recap posted", { match: recap.matchId.slice(0, 8), queue: recap.queue, tracked: tracked.length, friends: friends.length, late });
@@ -204,18 +207,20 @@ export function createRecapPoller(deps: RecapPollDeps): RecapPoller {
   async function fillPendingRr(): Promise<void> {
     for (const posted of deps.recap.postedMatches) {
       if (posted.rrPending.length === 0) continue;
-      const recap = recaps.get(posted.matchId);
-      if (!recap) {
+      const kept = recaps.get(posted.matchId);
+      if (!kept) {
         posted.rrPending = []; // the bot restarted: the recap isn't in memory any more; leave the post as it is
         continue;
       }
+      const { recap, words } = kept;
       const rr = await collectRr(recap, posted.tracked, Date.parse(posted.postedAt));
       const stillPending = Object.entries(rr).flatMap(([puuid, state]) => (state === "pending" ? [puuid] : []));
       if (stillPending.length === posted.rrPending.length) continue;
       const shown = [...posted.tracked, ...(posted.friends ?? [])];
-      await deps.edit(posted.messageId, await build({ recap, tracked: shown, rr, names: deps.names(), late: posted.late, discordIds: discordIdsOf(posted.tracked), riotNames: riotNamesOf(shown) }));
+      await deps.edit(posted.messageId, await build({ recap, roundText: words, tracked: shown, rr, names: deps.names(), late: posted.late, discordIds: discordIdsOf(posted.tracked), riotNames: riotNamesOf(shown) }));
       deps.remember?.(recap, rr); // the log's rows gain the RR that just arrived
       posted.rrPending = stillPending;
+      if (stillPending.length === 0) recaps.delete(posted.matchId);
       await deps.save();
     }
   }

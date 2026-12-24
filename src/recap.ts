@@ -6,6 +6,8 @@
 // Names (map, agent, rank) are resolved later from valorant-api.com, except that HenrikDev already
 // names the map. Nothing here does I/O.
 
+import type { Point, RoundLog } from "./events.ts";
+
 export interface RecapPlayer {
   puuid: string;
   /** "gameName#tagLine" as of this match; players rename, so it is re-read every match. */
@@ -167,6 +169,8 @@ export interface MatchRecap {
   rounds: number;
   teams: RecapTeam[];
   players: RecapPlayer[];
+  /** Round by round, with places and hits (src/events.ts); only HenrikDev matches have it. */
+  roundLog?: RoundLog;
 }
 
 export type TeamResult =
@@ -414,6 +418,7 @@ export function recapFromHenrikMatch(match: unknown): MatchRecap | null {
     rounds,
     teams,
     players,
+    ...(roundList.length && teams.length === 2 ? { roundLog: roundLogOf(match, teams.map((t) => t.teamId), new Map(players.map((p) => [p.puuid, p.teamId]))) } : {}),
   };
 }
 
@@ -446,6 +451,47 @@ export function teamByAcs(recap: MatchRecap, teamId: string): RecapPlayer[] {
 function abilityCasts(o: Record<string, unknown> | null, grenade: string, ability1: string, ability2: string, ultimate: string): RecapPlayer["abilities"] {
   if (!o) return null;
   return { grenade: num(o[grenade]), ability1: num(o[ability1]), ability2: num(o[ability2]), ultimate: num(o[ultimate]) };
+}
+
+/** H2's rounds and kills, for src/events.ts. The winning side's role says who attacked. */
+function roundLogOf(match: unknown, teamIds: string[], teamOf: Map<string, string>): RoundLog {
+  const at = (l: unknown): Point | null => (typeof field(l, "x") === "number" && typeof field(l, "y") === "number" ? [num(field(l, "x")), num(field(l, "y"))] : null);
+  return {
+    rounds: arr(field(match, "rounds")).map((r) => {
+      const winner = str(field(r, "winning_team"));
+      const role = str(field(r, "winning_team_role"))?.toLowerCase();
+      const other = teamIds.find((t) => t !== winner) ?? null;
+      const stats: RoundLog["rounds"][number]["stats"] = {};
+      for (const s of arr(field(r, "stats"))) {
+        const puuid = str(field(field(s, "player"), "puuid"));
+        if (!puuid) continue;
+        // Enemies only: 2% of the entries are damage to oneself or a teammate.
+        const events = arr(field(s, "damage_events")).filter((e) => teamOf.get(str(field(field(e, "player"), "puuid")) ?? "") !== teamOf.get(puuid));
+        const sum = (key: string) => events.reduce((a: number, e) => a + num(field(e, key)), 0);
+        stats[puuid] = {
+          dealt: sum("damage"),
+          hits: [sum("headshots"), sum("bodyshots"), sum("legshots")],
+          hitWho: new Set(events.flatMap((e) => str(field(field(e, "player"), "puuid")) ?? [])).size,
+          weapon: str(field(field(field(s, "economy"), "weapon"), "name")),
+          away: field(s, "was_afk") === true || field(s, "stayed_in_spawn") === true,
+        };
+      }
+      return { winner, attackers: role?.startsWith("att") ? winner : role?.startsWith("def") ? other : null, stats };
+    }),
+    kills: arr(field(match, "kills")).flatMap((k): RoundLog["kills"] => {
+      const killer = str(field(field(k, "killer"), "puuid"));
+      const victim = str(field(field(k, "victim"), "puuid"));
+      const place = at(field(k, "location"));
+      if (!killer || !victim || !place) return [];
+      const where: Record<string, Point> = {};
+      for (const l of arr(field(k, "player_locations"))) {
+        const puuid = str(field(field(l, "player"), "puuid"));
+        const p = at(field(l, "location"));
+        if (puuid && p) where[puuid] = p;
+      }
+      return [{ round: num(field(k, "round")), time: num(field(k, "time_in_round_in_ms")), killer, victim, at: place, where }];
+    }),
+  };
 }
 
 /** H2's `performance`: the score and its parts, each null when absent. */
