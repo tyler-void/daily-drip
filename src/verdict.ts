@@ -1,12 +1,15 @@
 // Praise and blame: after a match, the squad's best player (MVP) and worst (bottom frag), pinged,
 // with a one-liner each. The squad is the people the bot knows who played the match on the same
 // team (narrowed to a voice channel by the caller); with fewer than two of them, the whole team.
-// Ranked by ACS, then KAST (as a tie-break only), then kills minus deaths. Pure apart from the optional Gemini call.
+// Ranked by the game's Performance Score when everyone ranked has one, else by ACS; then KAST (as a
+// tie-break only), then kills minus deaths. Pure apart from the optional Gemini call.
 
 import type { CatalogNames } from "./catalog.ts";
 import { type Gemini, GeminiAnswerError } from "./gemini.ts";
+import { KIT_RULE, kitFacts } from "./kits.ts";
 import { log } from "./log.ts";
 import type { MatchRecap, RecapPlayer } from "./recap.ts";
+import { roleFact, roleOf } from "./roles.ts";
 
 export type VerdictMode = "praise" | "blame" | "both";
 
@@ -18,13 +21,30 @@ export interface Verdict {
   pool: "squad" | "team";
   /** Ranked best first. */
   ranked: RecapPlayer[];
+  /** What they were ranked by. */
+  metric: Metric;
   best: RecapPlayer | null;
   worst: RecapPlayer | null;
 }
 
-/** Best first: ACS, then KAST, then kills minus deaths; players without stats last. */
-export function rank(players: RecapPlayer[]): RecapPlayer[] {
-  const score = (p: RecapPlayer) => [p.acs ?? -1, p.kast ?? -1, (p.kills ?? 0) - (p.deaths ?? 0)];
+/** ACS underrates Controllers, Initiators and Sentinels, so the game's own score wins where it's complete. */
+export type Metric = "perf" | "acs";
+export const metricFor = (players: RecapPlayer[]): Metric => (players.length > 0 && players.every((p) => p.perf != null) ? "perf" : "acs");
+export const METRIC_NAME: Record<Metric, string> = { perf: "Performance Score", acs: "ACS" };
+export const metricValue = (p: RecapPlayer, metric: Metric): number | null => (metric === "perf" ? (p.perf ?? null) : p.acs);
+
+/**
+ * What first, middle and last place are called. By Performance Score, last can have the most kills on
+ * the team, so calling them the bottom frag would be false.
+ */
+export const PLACE_NAME: Record<Metric, Record<Standing, string>> = {
+  perf: { top: "top score", mid: "mid", bottom: "bottom score" },
+  acs: { top: "top frag", mid: "mid", bottom: "bottom frag" },
+};
+
+/** Best first: Performance Score or ACS, then KAST, then kills minus deaths; players without stats last. */
+export function rank(players: RecapPlayer[], metric: Metric = metricFor(players)): RecapPlayer[] {
+  const score = (p: RecapPlayer) => [metricValue(p, metric) ?? -1, p.kast ?? -1, (p.kills ?? 0) - (p.deaths ?? 0)];
   return [...players].sort((a, b) => {
     const [x, y] = [score(a), score(b)];
     for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return (y[i] as number) - (x[i] as number);
@@ -46,11 +66,13 @@ export function pickVerdict(recap: MatchRecap, squad: string[], mode: VerdictMod
   if (!teamId) return null;
   const mates = byTeam.get(teamId) ?? [];
   const pool = mates.length >= 2 ? "squad" : "team";
-  const ranked = rank(pool === "squad" ? mates : recap.players.filter((p) => p.teamId === teamId));
+  const judged = pool === "squad" ? mates : recap.players.filter((p) => p.teamId === teamId);
+  const metric = metricFor(judged);
+  const ranked = rank(judged, metric);
   if (ranked.length === 0) return null;
   const best = ranked[0] ?? null;
   const worst = ranked.length > 1 ? (ranked[ranked.length - 1] ?? null) : null;
-  return { mode, recap, teamId, pool, ranked, best: mode === "blame" ? null : best, worst: mode === "praise" ? null : worst };
+  return { mode, recap, teamId, pool, ranked, metric, best: mode === "blame" ? null : best, worst: mode === "praise" ? null : worst };
 }
 
 export interface Captions {
@@ -96,14 +118,14 @@ export const DEFAULT_LINES: VerdictLines = {
   blame: [
     "{name} was the enemy team's sixth player: {kda}.",
     "{name}: {acs} ACS. The crosshair was decorative.",
-    "Bottom frag check: {name}. Warming up in the range is free, by the way.",
+    "Last-place check: {name}. Warming up in the range is free, by the way.",
     "{name} went {kda} and still asked for the Op.",
     "Moment of silence for {name}'s {adr} ADR.",
   ],
   judged: {
     blame: {
       bottom: [
-        "Guilty as charged: {name} bottom-fragged with {acs} ACS, {kda}. No further questions.",
+        "Guilty as charged: {name} came last with {acs} ACS, {kda}. No further questions.",
         "{name} went {kda}. The enemy team thanks them for their generous donations.",
         "{name}, {acs} ACS. The crosshair was decorative.",
       ],
@@ -113,7 +135,7 @@ export const DEFAULT_LINES: VerdictLines = {
         "{name} hid in the middle of the scoreboard ({acs} ACS) and hoped nobody would notice.",
       ],
       top: [
-        "Objection! {name} top-fragged with {acs} ACS. The real culprit is {other}.",
+        "Objection! {name} came first with {acs} ACS. The real culprit is {other}.",
         "You can't blame {name}: {kda}, #1 on the team. Look at {other} instead.",
         "{name} carried with {acs} ACS. Blame denied; {other} has some explaining to do.",
       ],
@@ -121,7 +143,7 @@ export const DEFAULT_LINES: VerdictLines = {
     praise: {
       top: [
         "{name} put the team on their back: {acs} ACS, #1 on the team. Diff.",
-        "All hail {name}: {kda}, top frag. The rest were spectators.",
+        "All hail {name}: {kda}, first on the team. The rest were spectators.",
         "{name} was playing a different game: {acs} ACS.",
       ],
       mid: [
@@ -131,7 +153,7 @@ export const DEFAULT_LINES: VerdictLines = {
       ],
       bottom: [
         "We looked for something to praise about {name}. {kda}. Nice crosshair colour, presumably.",
-        "{name} bottom-fragged ({acs} ACS), but they believed. The carry was {other}'s.",
+        "{name} came last ({acs} ACS), but they believed. The carry was {other}'s.",
         "Praise for {name}: they never gave up. The scoreboard did ({acs} ACS).",
       ],
     },
@@ -217,11 +239,13 @@ export function cannedCaptions(v: Verdict, nameOf: (p: RecapPlayer) => string, v
 
 // ---------- grounding: the facts Gemini may use ----------
 
-/** The player's significant abilities (signature and ultimate, by name) and money, as fact lines. */
-export function playerExtras(p: RecapPlayer, names: CatalogNames | null): string[] {
+/** The player's abilities (what each is and how often it was cast) and money, as fact lines. */
+export function playerExtras(p: RecapPlayer, names: CatalogNames | null, rounds: number): string[] {
   const out: string[] = [];
+  const known = kitFacts(p, names, rounds);
   const ab = names?.abilities?.[p.agentId];
-  if (p.abilities) {
+  if (known.length > 0) out.push(`Abilities: ${known.join(" ")}`);
+  else if (p.abilities) {
     const sig = ab?.ability2 ?? "signature ability";
     const ult = ab?.ultimate ?? "ultimate";
     out.push(`Abilities used: ${sig} (their signature) ${p.abilities.ability2} times, ${ult} (their ultimate) ${p.abilities.ultimate} times.`);
@@ -237,9 +261,9 @@ export function playerExtras(p: RecapPlayer, names: CatalogNames | null): string
   return out;
 }
 
-const STANDING_TEXT: Record<Standing, string> = { top: "TOP FRAG", mid: "MID (neither top nor bottom frag)", bottom: "BOTTOM FRAG" };
+const standingText = (s: Standing, m: Metric) => (s === "mid" ? `MID (neither ${PLACE_NAME[m].top} nor ${PLACE_NAME[m].bottom})` : PLACE_NAME[m][s].toUpperCase());
 /** Game words that may stay in English whatever the language. */
-const GAME_WORDS = "ACS, K/D/A, ADR, HS, top frag, bot frag, carry, feed, clutch, ace, entry, eco, pistol, buy, diff, rank, ult, and the agent, ability and weapon names";
+const GAME_WORDS = "ACS, Performance Score, K/D/A, ADR, HS, top frag, bot frag, carry, feed, clutch, ace, entry, eco, pistol, buy, diff, rank, ult, and the agent, ability and weapon names";
 
 /**
  * Everything true about one player in one match, as Gemini's only source: the match and score, their
@@ -252,7 +276,10 @@ export function factSheet(recap: MatchRecap, player: RecapPlayer, names: Catalog
   const mine = recap.teams.find((t) => t.teamId === player.teamId);
   const theirs = recap.teams.find((t) => t.teamId !== player.teamId);
   const team = recap.players.filter((p) => p.teamId === player.teamId);
-  const ladder = rank(team.length >= 3 ? team : recap.players);
+  const judged = team.length >= 3 ? team : recap.players;
+  const metric = metricFor(judged);
+  const by = METRIC_NAME[metric];
+  const ladder = rank(judged, metric);
   const place = ladder.findIndex((p) => p.puuid === player.puuid) + 1;
   const lobbyPlace = rank(recap.players).findIndex((p) => p.puuid === player.puuid) + 1;
   const standing: Standing = place === 1 ? "top" : place === ladder.length ? "bottom" : "mid";
@@ -262,16 +289,24 @@ export function factSheet(recap: MatchRecap, player: RecapPlayer, names: Catalog
   };
   const n = (x: number | null | undefined, suffix = "") => (x === null || x === undefined ? "n/a" : `${x}${suffix}`);
   const result = mine && theirs ? `${mine.won ? "won" : theirs.won ? "lost" : "drew"} ${mine.roundsWon}–${theirs.roundsWon}` : "unknown result";
+  const scored = (p: RecapPlayer) => (metric === "perf" ? ` Performance Score ${n(p.perf)}` : "");
+  const abilities = kitFacts(player, names, recap.rounds);
   const text = [
     `Match: ${map}, ${recap.queue || "custom"}, ${recap.rounds} rounds, ${recap.lengthMinutes} min; their team ${result}.`,
-    `The player ({name}): ${agent(player)}, K/D/A ${n(player.kills)}/${n(player.deaths)}/${n(player.assists)}, ACS ${n(player.acs)}, damage per round dealt ${n(player.adr)} and taken ${n(player.damageTaken)}, hits on head/body/legs ${n(player.hsPercent, "%")}/${n(player.bodyPercent, "%")}/${n(player.legPercent, "%")}, first kills ${n(player.firstKills)}, first deaths ${n(player.firstDeaths)}, 4Ks ${n(player.fourKs)}, aces ${n(player.aces)}, plants ${n(player.plants)}, defuses ${n(player.defuses)}, AFK rounds ${n(player.afkRounds)}.`,
-    ...playerExtras(player, names),
-    `Their place by ACS: #${place} of ${ladder.length} on their team (${STANDING_TEXT[standing]}), #${lobbyPlace} of ${recap.players.length} in the lobby.`,
-    `Their team, by ACS: ${ladder.map((p, i) => `#${i + 1} ${agent(p)}${p.puuid === player.puuid ? " (this player)" : ""} ${n(p.acs)} ACS ${n(p.kills)}/${n(p.deaths)}/${n(p.assists)}`).join("; ")}.`,
+    `The player ({name}): ${agent(player)}, K/D/A ${n(player.kills)}/${n(player.deaths)}/${n(player.assists)}, ACS ${n(player.acs)},${player.perf != null ? ` Performance Score ${player.perf} (the game's own score, 0 to 500),` : ""} damage per round dealt ${n(player.adr)} and taken ${n(player.damageTaken)}, hits on head/body/legs ${n(player.hsPercent, "%")}/${n(player.bodyPercent, "%")}/${n(player.legPercent, "%")}, first kills ${n(player.firstKills)}, first deaths ${n(player.firstDeaths)}, 4Ks ${n(player.fourKs)}, aces ${n(player.aces)}, plants ${n(player.plants)}, defuses ${n(player.defuses)}, AFK rounds ${n(player.afkRounds)}.`,
+    roleFact(player, names),
+    ...playerExtras(player, names, recap.rounds),
+    abilities.length ? "(What an ability does, its seconds and uses are background: don't quote those numbers, only how often it was used.)" : null,
+    `Their place by ${by}: #${place} of ${ladder.length} on their team (${standingText(standing, metric)}), #${lobbyPlace} of ${recap.players.length} in the lobby.`,
+    `Their team, by ${by}: ${ladder.map((p, i) => `#${i + 1} ${agent(p)}${roleOf(p, names) ? ` (${roleOf(p, names)})` : ""}${p.puuid === player.puuid ? " (this player)" : ""}${scored(p)} ${n(p.acs)} ACS ${n(p.kills)}/${n(p.deaths)}/${n(p.assists)}`).join("; ")}.`,
     "(Damage taken is mostly deaths: at most about 150 per death, so compare dealt with taken rather than reading taken alone.)",
     `Team averages: ACS ${n(avg((p) => p.acs))}, damage per round dealt ${n(avg((p) => p.adr))} and taken ${n(avg((p) => p.damageTaken))}, headshots ${n(avg((p) => p.hsPercent), "%")}.`,
-  ].join("\n");
-  return { text, numbers: new Set(text.match(/\d+/g) ?? []) };
+  ]
+    .filter((x) => x !== null)
+    .join("\n");
+  // An ability's seconds and uses aren't this player's numbers: a line quoting them made something up.
+  const quotable = abilities.reduce((t, line) => t.replace(line, line.replace(/^.*; used/, "used")), text);
+  return { text, numbers: new Set(quotable.match(/\d+/g) ?? []) };
 }
 
 /** Every number in a line is one from the facts (small counts up to 5 are always fine); otherwise it was made up. */
@@ -301,7 +336,9 @@ function systemRules(task: string): string {
   return [
     "You are the hype-and-roast bot of a group of friends who play VALORANT together.",
     task,
-    "Use ONLY the facts in the message. Never invent numbers, events, positions or roles, and never contradict the verdict: if they were MID, don't call them top or bottom frag; if their team lost, don't say it won.",
+    "Use ONLY the facts in the message. Never invent numbers, events, positions or roles (their role is given), and never contradict the verdict: if they were MID, don't call them first or last; call nobody top or bottom frag unless the facts do; if their team lost, don't say it won.",
+    KIT_RULE,
+    "Judge them by their role's job: opening duels for a Duelist, helping teammates for a Controller or an Initiator, staying alive for a Sentinel.",
     languageLine(),
     "Be genuinely funny: meme humour, exaggeration, comparisons and wordplay, the way friends who speak that language joke with each other. Quote real numbers to land the joke.",
     "Good-natured: never mention appearance, identity, nationality or anything outside the game; no slurs, no swearing at the player.",
@@ -397,8 +434,8 @@ export function captionPrompt(v: Verdict, names: CatalogNames | null, variant = 
   const among = v.pool === "squad" ? `of the ${v.ranked.length} friends in the squad` : "of their team";
   const task =
     which === "mvp"
-      ? `After a match, hype the squad's MVP: the best by ACS ${among}. Over-the-top hype.`
-      : `After a match, roast the squad's bottom frag: the worst by ACS ${among}. A playful roast.`;
+      ? `After a match, hype the squad's MVP: the best by ${METRIC_NAME[v.metric]} ${among}. Over-the-top hype.`
+      : `After a match, roast the squad's ${PLACE_NAME[v.metric].bottom}: the worst by ${METRIC_NAME[v.metric]} ${among}. A playful roast.`;
   return {
     system: systemRules(`${task} Two or three sentences, at most 260 characters, quoting at least two of their numbers; write about them in the third person as {name} (the literal placeholder, kept as is).`),
     user: userMessage([p ? `Facts:\n${factSheet(v.recap, p, names).text}` : null, examplesSection(p ? retrieveExamples(which, null, traits(v.recap, p), 3, variant) : [])]),
@@ -437,6 +474,8 @@ export interface Judgement {
   target: RecapPlayer;
   /** Who they're ranked against: their team (best first), or the whole lobby in modes without teams. */
   ranked: RecapPlayer[];
+  /** What they were ranked by. */
+  metric: Metric;
   /** 1-based place in `ranked`, and in the whole lobby. */
   place: number;
   lobbyPlace: number;
@@ -455,7 +494,9 @@ export function judge(recap: MatchRecap, puuid: string, mode: "praise" | "blame"
   if (!target) return null;
   const team = recap.players.filter((p) => p.teamId === target.teamId);
   // Deathmatch puts everyone on their own team: rank the lobby instead.
-  const ranked = rank(team.length >= 3 ? team : recap.players);
+  const judged = team.length >= 3 ? team : recap.players;
+  const metric = metricFor(judged);
+  const ranked = rank(judged, metric);
   const lobby = rank(recap.players);
   const place = ranked.findIndex((p) => p.puuid === puuid) + 1;
   const standing: Standing = place === 1 ? "top" : place === ranked.length ? "bottom" : "mid";
@@ -465,6 +506,7 @@ export function judge(recap: MatchRecap, puuid: string, mode: "praise" | "blame"
     recap,
     target,
     ranked,
+    metric,
     place,
     lobbyPlace: lobby.findIndex((p) => p.puuid === puuid) + 1,
     standing,
@@ -498,12 +540,13 @@ export function cannedJudgement(j: Judgement, nameOf: (p: RecapPlayer) => string
 
 /** The prompt for one player's line: their facts, their verdict, who {other} is, and examples that fit. */
 export function judgementPrompt(j: Judgement, names: CatalogNames | null, variant = 0): Prompt {
+  const place = PLACE_NAME[j.metric];
   const agent = (p: RecapPlayer | null) => (p ? (names?.agents[p.agentId] ?? "a teammate") : "a teammate");
-  const other = j.other ? `{other} is their team's ${j.mode === "blame" ? "bottom frag" : "top frag"} (${agent(j.other)}, ${j.other.acs} ACS); mention {other} only as that.` : "Don't mention anyone else.";
+  const other = j.other ? `{other} is their team's ${j.mode === "blame" ? place.bottom : place.top} (${agent(j.other)}, ${metricValue(j.other, j.metric)} ${METRIC_NAME[j.metric]}); mention {other} only as that.` : "Don't mention anyone else.";
   const what =
     j.mode === "blame"
-      ? { bottom: "Verdict: BOTTOM FRAG. Roast them.", mid: "Verdict: MID. Tease them for being perfectly average: not really the problem, not the solution either.", top: "Verdict: TOP FRAG. Refuse to blame them, and point at {other} instead." }[j.standing]
-      : { top: "Verdict: TOP FRAG. Over-the-top hype.", mid: "Verdict: MID. A backhanded compliment.", bottom: "Verdict: BOTTOM FRAG. A mock-desperate search for something to praise, and credit {other} for the carry." }[j.standing];
+      ? { bottom: `Verdict: ${place.bottom.toUpperCase()}. Roast them.`, mid: "Verdict: MID. Tease them for being perfectly average: not really the problem, not the solution either.", top: `Verdict: ${place.top.toUpperCase()}. Refuse to blame them, and point at {other} instead.` }[j.standing]
+      : { top: `Verdict: ${place.top.toUpperCase()}. Over-the-top hype.`, mid: "Verdict: MID. A backhanded compliment.", bottom: `Verdict: ${place.bottom.toUpperCase()}. A mock-desperate search for something to praise, and credit {other} for the carry.` }[j.standing];
   return {
     system: systemRules(
       `A friend asked you to ${j.mode} a teammate after a match. Write a short, funny paragraph about them: two or three sentences, at most 300 characters, quoting at least two of their numbers; write {name} (the literal placeholder, kept as is) for them.`,

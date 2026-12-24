@@ -20,6 +20,14 @@ export interface RecapPlayer {
   assists: number | null;
   /** Average combat score: score / rounds, rounded. Null when Riot sent no stats. */
   acs: number | null;
+  /** The game's Performance Score (0 to 500, patch 13.06 on), rounded. Null when the source has none, never 0 for missing. */
+  perf?: number | null;
+  /**
+   * What that score is built from, per round and unrounded (0.8 kills). Checked on 88 matches on
+   * 2026-12-24: `deaths` is negative, nearer zero is better; `utility` follows casts per round, so it
+   * depends on the agent more than on the player.
+   */
+  perfParts?: PerfParts | null;
   /** Headshot %: head / (head + body + leg) over every damage entry, rounded; null without shots. */
   hsPercent: number | null;
   /** Average damage per round, rounded. */
@@ -55,6 +63,17 @@ export interface RecapPlayer {
   aces?: number;
   plants?: number;
   defuses?: number;
+}
+
+export interface PerfParts {
+  damage: number | null;
+  kills: number | null;
+  deaths: number | null;
+  trades: number | null;
+  assists: number | null;
+  utility: number | null;
+  plants: number | null;
+  defuses: number | null;
 }
 
 /** One kill, the same shape from either source. */
@@ -256,6 +275,8 @@ export function recapFromMatchDetails(body: unknown): MatchRecap | null {
       deaths: stats ? num(stats.deaths) : null,
       assists: stats ? num(stats.assists) : null,
       acs: stats ? Math.round(num(stats.score) / rounds) : null,
+      perf: null, // not in Riot's match details as far as is known; src/performance.ts adds it
+      perfParts: null,
       hsPercent: s && hits > 0 ? Math.round((100 * s.head) / hits) : null,
       adr: s ? Math.round(s.damage / rounds) : null,
       bodyPercent: s ? percent(s.body, hits) : null,
@@ -345,6 +366,7 @@ export function recapFromHenrikMatch(match: unknown): MatchRecap | null {
         deaths: stats ? num(stats.deaths) : null,
         assists: stats ? num(stats.assists) : null,
         acs: stats ? Math.round(num(stats.score) / perRound) : null,
+        ...performanceOf(obj(field(p, "performance"))),
         hsPercent: hits > 0 ? Math.round((100 * head) / hits) : null,
         adr: stats ? Math.round(num(damage ? damage.dealt : stats.damage) / perRound) : null,
         bodyPercent: percent(num(stats?.bodyshots), hits),
@@ -421,6 +443,19 @@ export function teamByAcs(recap: MatchRecap, teamId: string): RecapPlayer[] {
 function abilityCasts(o: Record<string, unknown> | null, grenade: string, ability1: string, ability2: string, ultimate: string): RecapPlayer["abilities"] {
   if (!o) return null;
   return { grenade: num(o[grenade]), ability1: num(o[ability1]), ability2: num(o[ability2]), ultimate: num(o[ultimate]) };
+}
+
+/** H2's `performance`: the score and its parts, each null when absent. */
+function performanceOf(o: Record<string, unknown> | null): Pick<RecapPlayer, "perf" | "perfParts"> {
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const score = n(o?.score);
+  const b = obj(o?.breakdown);
+  return {
+    perf: score === null ? null : Math.round(score),
+    perfParts: b
+      ? { damage: n(b.damage), kills: n(b.adjusted_kills), deaths: n(b.adjusted_deaths), trades: n(b.trades), assists: n(b.assists), utility: n(b.utility_usage), plants: n(b.plants), defuses: n(b.defuses) }
+      : null,
+  };
 }
 
 function field(value: unknown, key: string): unknown {

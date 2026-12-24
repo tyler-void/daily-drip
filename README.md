@@ -68,7 +68,7 @@ Nobody types a password or a cookie into Discord. Still, the server ends up hold
 
 ## Credits
 
-The auth and store flow follows [SkinPeek](https://github.com/giorgi-o/SkinPeek) (archived) and [Storefront](https://github.com/exoflex6/Storefront). Game data comes from [valorant-api.com](https://valorant-api.com).
+The auth and store flow follows [SkinPeek](https://github.com/giorgi-o/SkinPeek) (archived) and [Storefront](https://github.com/exoflex6/Storefront). Game data comes from [valorant-api.com](https://valorant-api.com). The ability numbers in `src/agent-kits.json` come from the [VALORANT Wiki](https://wiki.playvalorant.com) ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)); the tags in it are ours.
 
 The avatar, [`assets/avatar.png`](./assets/avatar.png), was generated with Google Gemini. Its four drops are in four of the game's skin tier colours, one per skin in the daily shop. Use it for your own copy of the bot if you like.
 

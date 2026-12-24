@@ -6,8 +6,10 @@
 
 import type { CatalogNames } from "./catalog.ts";
 import { createGemini, type Gemini } from "./gemini.ts";
+import { KIT_RULE } from "./kits.ts";
 import { log } from "./log.ts";
 import { type MatchRecap, type RecapPlayer, teamResult } from "./recap.ts";
+import { roleFact, roleOf } from "./roles.ts";
 import { queueName } from "./notify/recapMessage.ts";
 import { playerExtras, verdictLines } from "./verdict.ts";
 
@@ -37,6 +39,26 @@ export interface Coach {
   tips(recap: MatchRecap, tracked: string[], names: CatalogNames | null): Promise<Tips>;
 }
 
+/**
+ * The parts of the Performance Score, each compared with this lobby's average in words: Riot adjusts
+ * the kills and deaths in it, so as numbers they'd contradict the K/D beside them. Utility is left
+ * out: it counts casts, and some agents have far more to cast than others (the kit facts judge that).
+ */
+export function scoreParts(recap: MatchRecap, p: RecapPlayer): string | null {
+  if (!p.perfParts) return null;
+  const parts = { damage: "damage", kills: "kills", deaths: "staying alive", trades: "trades", assists: "assists" } as const;
+  const words = (Object.keys(parts) as (keyof typeof parts)[]).map((key) => {
+    const mine = p.perfParts?.[key];
+    const all = recap.players.map((x) => x.perfParts?.[key]).filter((x): x is number => typeof x === "number");
+    if (mine == null || all.length < 5) return `${parts[key]} unknown`;
+    const mean = all.reduce((a, b) => a + b, 0) / all.length;
+    const spread = Math.sqrt(all.reduce((a, b) => a + (b - mean) ** 2, 0) / all.length);
+    const z = spread > 0 ? (mine - mean) / spread : 0;
+    return `${parts[key]} ${z >= 0.75 ? "well above" : z <= -0.75 ? "well below" : "about"} the lobby's average`;
+  });
+  return `parts of their Performance Score: ${words.join(", ")}`;
+}
+
 /** The prompt: the whole lobby's numbers, with the players to coach marked. Pure, for tests. */
 export function coachPrompt(recap: MatchRecap, tracked: string[], names: CatalogNames | null): { prompt: string; labels: Map<string, string> } {
   const labels = new Map(recap.players.map((p, i) => [p.puuid, `P${i + 1}`]));
@@ -49,8 +71,10 @@ export function coachPrompt(recap: MatchRecap, tracked: string[], names: Catalog
       tracked.includes(p.puuid) ? "(COACH)" : "",
       `team ${p.teamId}`,
       names?.agents[p.agentId] ?? "unknown agent",
+      roleOf(p, names) ?? "",
       `K/D/A ${p.kills ?? "n/a"}/${p.deaths ?? "n/a"}/${p.assists ?? "n/a"}`,
       `ACS ${v(p.acs)}`,
+      p.perf != null ? `Performance Score ${p.perf}` : "",
       `ADR ${v(p.adr)}`,
       `hits head/body/legs ${v(p.hsPercent, "%")}/${v(p.bodyPercent, "%")}/${v(p.legPercent, "%")}`,
       `damage taken per round ${v(p.damageTaken)}`,
@@ -61,8 +85,8 @@ export function coachPrompt(recap: MatchRecap, tracked: string[], names: Catalog
       `aces ${v(p.aces)}`,
       `plants ${v(p.plants)}`,
       `defuses ${v(p.defuses)}`,
-      // For the coached players: their signature and ultimate by name, and their money.
-      ...(tracked.includes(p.puuid) ? playerExtras(p, names) : []),
+      // For the coached players: their usual role, the parts of their score, their abilities and money.
+      ...(tracked.includes(p.puuid) ? [roleFact(p, names) ?? "", scoreParts(recap, p) ?? "", ...playerExtras(p, names, recap.rounds)] : []),
     ]
       .filter(Boolean)
       .join(" | ");
@@ -70,7 +94,9 @@ export function coachPrompt(recap: MatchRecap, tracked: string[], names: Catalog
   const prompt = [
     "You are a VALORANT coach. From one match's statistics alone, tell each player marked (COACH) the one area that would help them most next game.",
     "Rules: base every tip on their numbers compared with the rest of this lobby (name the numbers); one or two sentences, at most 240 characters; concrete and actionable;",
-    "no generic praise, no greetings; don't invent anything the numbers don't show (no positions, utility usage or comms).",
+    "no generic praise, no greetings; don't invent anything the numbers don't show (no positions or comms).",
+    "Coach the role they played. A Duelist: start from kills, first kills and first deaths. A Controller or Initiator: start from how often they used their abilities, assists and trades. A Sentinel: start from staying alive, then their abilities and assists. If they were off-role, take that into account. Something unknown is unknown, not zero.",
+    KIT_RULE,
     "Answer with the player's label exactly as given (P1, P2, ...), one entry per (COACH) player; write to them as \"you\".",
     tipLanguage(),
     `Match: ${queueName(recap.queue)} on ${map}, ${recap.rounds} rounds, ${recap.lengthMinutes} min. Score: ${teams}.${result && result.kind !== "split" ? ` The coached team ${result.kind === "victory" ? "won" : result.kind === "defeat" ? "lost" : "drew"}.` : ""}`,

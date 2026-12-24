@@ -53,7 +53,9 @@ export interface RecapPollDeps {
   /** The coach's tips by PUUID; {} (or a failure) means none. */
   tips?: (input: RecapInput) => Promise<Record<string, string>>;
   /** Each recap's match, kept for the buttons under it (the shared match cache). */
-  remember?: (recap: MatchRecap) => void;
+  remember?: (recap: MatchRecap, rr: Record<string, RrState>) => void;
+  /** Adds the Performance Score to a match read through Riot (src/performance.ts); never throws. */
+  topUp?: (recap: MatchRecap) => Promise<MatchRecap>;
   /** After a recap with two or more tracked teammates: the verdict, as a reply to it. Failures are logged. */
   verdict?: (recap: MatchRecap, tracked: string[], recapMessageId: string) => Promise<void>;
   now?: () => number;
@@ -152,10 +154,11 @@ export function createRecapPoller(deps: RecapPollDeps): RecapPoller {
     return result;
   }
 
-  async function postMatch(recap: MatchRecap, late: boolean): Promise<void> {
+  async function postMatch(read: MatchRecap, late: boolean): Promise<void> {
     const roster = deps.recap.roster;
-    const tracked = recap.players.filter((p) => active(roster).some((e) => e.puuid === p.puuid)).map((p) => p.puuid);
+    const tracked = read.players.filter((p) => active(roster).some((e) => e.puuid === p.puuid)).map((p) => p.puuid);
     if (tracked.length === 0) return;
+    const recap = deps.topUp ? await deps.topUp(read) : read;
     for (const p of recap.players) if (tracked.includes(p.puuid)) refreshRiotName(roster, p.puuid, p.riotName);
     const rr = await collectRr(recap, tracked, now());
     const message = await build({ recap, tracked, rr, names: deps.names(), late, discordIds: discordIdsOf(tracked), riotNames: riotNamesOf(tracked) });
@@ -170,7 +173,7 @@ export function createRecapPoller(deps: RecapPollDeps): RecapPoller {
     };
     deps.recap.postedMatches = [posted, ...deps.recap.postedMatches].slice(0, MAX_POSTED_MATCHES);
     recaps.set(recap.matchId, recap);
-    deps.remember?.(recap);
+    deps.remember?.(recap, rr);
     await deps.save();
     log.info("recap posted", { match: recap.matchId.slice(0, 8), queue: recap.queue, tracked: tracked.length, late });
     // The squad's verdict: only when two or more tracked players were on one team, and not for late finds.
@@ -194,6 +197,7 @@ export function createRecapPoller(deps: RecapPollDeps): RecapPoller {
       const stillPending = Object.entries(rr).flatMap(([puuid, state]) => (state === "pending" ? [puuid] : []));
       if (stillPending.length === posted.rrPending.length) continue;
       await deps.edit(posted.messageId, await build({ recap, tracked: posted.tracked, rr, names: deps.names(), late: posted.late, discordIds: discordIdsOf(posted.tracked), riotNames: riotNamesOf(posted.tracked) }));
+      deps.remember?.(recap, rr); // the log's rows gain the RR that just arrived
       posted.rrPending = stillPending;
       await deps.save();
     }

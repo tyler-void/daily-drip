@@ -7,7 +7,7 @@ import { LoginDeadError } from "../src/riot/login.ts";
 
 const people: Person[] = [
   { discordUserId: "1", discordUsername: "tyler", riotName: "john whiff#1TAP", puuid: "p1", linked: true, region: null },
-  { discordUserId: "2", discordUsername: ".k.huy", riotName: "NIRAN#4811", puuid: "p2", linked: true, region: null },
+  { discordUserId: "2", discordUsername: "second.friend", riotName: "Second#0002", puuid: "p2", linked: true, region: null },
   { discordUserId: "3", discordUsername: "friendo", riotName: "Friend#0003", puuid: "p3", linked: false, region: "ap" },
 ];
 const henrik: Henrik = {
@@ -20,11 +20,11 @@ const henrik: Henrik = {
 
 test("autocomplete: people the bot knows by Discord or Riot name, labelled with both; a typed Riot ID to look up", () => {
   expect(playerChoices(people, "")).toEqual([
-    { name: ".k.huy (NIRAN#4811)", value: "user:2" },
+    { name: "second.friend (Second#0002)", value: "user:2" },
     { name: "friendo (Friend#0003)", value: "user:3" },
     { name: "tyler (john whiff#1TAP)", value: "user:1" },
   ]);
-  expect(playerChoices(people, "niran")).toEqual([{ name: ".k.huy (NIRAN#4811)", value: "user:2" }]);
+  expect(playerChoices(people, "second#")).toEqual([{ name: "second.friend (Second#0002)", value: "user:2" }]);
   expect(playerChoices(people, "Other#1234")).toEqual([{ name: "Look up Other#1234", value: "riot:Other#1234" }]);
   // A Riot ID the bot already knows isn't offered as a lookup.
   expect(playerChoices(people, "Friend#0003").map((c) => c.value)).toEqual(["user:3"]);

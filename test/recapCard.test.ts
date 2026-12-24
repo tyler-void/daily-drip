@@ -100,7 +100,7 @@ test("blame and praise cards show the signature and ultimate by name, aces, AFK 
 
 test("the legend explains every column, mark, chip and label", () => {
   const all = text(legendTree());
-  for (const want of ["K/D/A", "ACS", "ADR", "TAKEN", "H/B/L %", "FK·FD", "4K", "ACE", "RR", "People on the bot", "top ACS", "TOP FRAG", "MID", "BOTTOM FRAG", "signature ability", "ultimate", "AFK", "Spends", "Pistol Eco Buy", "Coach me", "Appeal"]) expect(all).toContain(want);
+  for (const want of ["K/D/A", "ACS", "ADR", "TAKEN", "H/B/L %", "FK·FD", "4K", "ACE", "RR", "People on the bot", "top ACS", "👑 TOP", "MID", "BOTTOM FRAG", "signature ability", "ultimate", "AFK", "Spends", "Pistol Eco Buy", "Coach me", "Appeal"]) expect(all).toContain(want);
 });
 
 test("the legend's words come from the owner's lines file when it has them; the rest stay English", () => {

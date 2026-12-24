@@ -31,6 +31,13 @@ export const DEFAULT_STRINGS = {
   praise: "👑 Praise",
   blame: "💀 Blame",
   coachMe: "🧠 Coach me",
+  // Under a squad's verdict: something nobody on their team of five could do, by their agents' abilities.
+  gapBlock: "🧩 Nobody on this team had a long smoke or a wall to block sight.",
+  gapFind: "🧩 Nobody on this team could reveal where the enemy was.",
+  gapOpen: "🧩 Nobody on this team had a flash, a stun or a fast way in to open a site.",
+  gapStop: "🧩 Nobody on this team had a molly or a slow to stop a plant or a defuse.",
+  gapAlone: "🧩 Nobody on this team had a trap or a turret to hold a site alone.",
+  gapAlive: "🧩 Nobody on this team could heal or shield a teammate.",
   legend: "📖 Legend",
   anotherLine: "🎲 Another line",
   appeal: "⚖️ Appeal",

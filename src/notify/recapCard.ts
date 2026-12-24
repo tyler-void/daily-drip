@@ -17,7 +17,7 @@ import type { Catalog, CatalogNames } from "../catalog.ts";
 import type { MatchRecap, RecapPlayer } from "../recap.ts";
 import { teamByAcs, teamResult } from "../recap.ts";
 import { fill, S } from "../strings.ts";
-import type { Captions, Judgement, Verdict } from "../verdict.ts";
+import { type Captions, type Judgement, METRIC_NAME, metricValue, PLACE_NAME, type Verdict } from "../verdict.ts";
 import type { RrState } from "./recapMessage.ts";
 import { queueName } from "./recapMessage.ts";
 
@@ -587,7 +587,7 @@ export function verdictTree(input: VerdictCardInput): Node {
   const riotName = (p: RecapPlayer) => p.riotName ?? input.riotNames?.[p.puuid] ?? null;
   const panels = [
     v.best ? { p: v.best, label: "MVP", emoji: "👑", caption: input.captions.best, warm: true } : null,
-    v.worst ? { p: v.worst, label: "Bottom frag", emoji: "💀", caption: input.captions.worst, warm: false } : null,
+    v.worst ? { p: v.worst, label: PLACE_NAME[v.metric].bottom, emoji: "💀", caption: input.captions.worst, warm: false } : null,
   ].filter((x) => x !== null);
   const inner = VERDICT_WIDTH - 2 * PAD;
   const panelWidth = panels.length === 2 ? (inner - 24) / 2 - 2 * 28 - 2 : inner - 2 * 28 - 2;
@@ -619,12 +619,14 @@ export function verdictTree(input: VerdictCardInput): Node {
           el("div", { ...sans, fontSize: 20, color: T.inkMuted }, `${name?.includes("#") ? `#${name.split("#")[1]} · ` : ""}${agentName(x.p)}`),
         ),
       ),
-      el("div", { gap: 30 },
+      // Two panels share the width: with the score shown, the damage taken makes room for it.
+      el("div", { gap: 18, justifyContent: "space-between" },
+        ...(x.p.perf != null ? [stat("Score", String(x.p.perf))] : []),
         stat("ACS", String(x.p.acs ?? "—")),
         stat("K/D/A", x.p.kills === null ? "—" : `${x.p.kills}/${x.p.deaths}/${x.p.assists}`),
         stat("ADR", String(x.p.adr ?? "—")),
-        stat("Taken", String(x.p.damageTaken ?? "—")),
-        stat("Head/body/legs %", x.p.hsPercent === null ? "—" : `${x.p.hsPercent}/${x.p.bodyPercent ?? "—"}/${x.p.legPercent ?? "—"}`),
+        ...(x.p.perf != null && panels.length === 2 ? [] : [stat("Taken", String(x.p.damageTaken ?? "—"))]),
+        stat("H/B/L %", x.p.hsPercent === null ? "—" : `${x.p.hsPercent}/${x.p.bodyPercent ?? "—"}/${x.p.legPercent ?? "—"}`),
       ),
       ...extras(x.p, names),
       x.caption ? el("div", { ...sans, fontSize: 24, lineHeight: 1.35, color: T.ink }, `“${x.caption}”`) : null,
@@ -652,7 +654,7 @@ export function verdictTree(input: VerdictCardInput): Node {
       ),
     ),
     el("div", { gap: 24 }, ...panels.map(panel)),
-    overline(`daily-drip · ranked by ACS ${v.pool === "squad" ? `among the squad (${v.ranked.length})` : "across the whole team"} · match ${v.recap.matchId.slice(0, 8)}`, T.lineStrong),
+    overline(`daily-drip · ranked by ${METRIC_NAME[v.metric]} ${v.pool === "squad" ? `among the squad (${v.ranked.length})` : "across the whole team"} · match ${v.recap.matchId.slice(0, 8)}`, T.lineStrong),
   );
 }
 
@@ -682,9 +684,9 @@ export function judgementTree(input: JudgementCardInput): Node {
   const agentName = (x: RecapPlayer) => names?.agents[x.agentId] ?? "Agent";
   const nameOf = (x: RecapPlayer) => ((x.riotName ?? input.riotNames?.[x.puuid] ?? agentName(x)).split("#")[0] ?? "").slice(0, 18);
   const look = {
-    top: { label: "Top frag", emoji: "👑", color: T.halo1, panel: { backgroundImage: `linear-gradient(160deg, ${T.halo1}33, ${T.halo2}1f 45%, ${T.glassFillStrong} 80%)`, border: `1px solid ${T.halo1}66`, boxShadow: T.haloGlow } },
+    top: { label: PLACE_NAME[j.metric].top, emoji: "👑", color: T.halo1, panel: { backgroundImage: `linear-gradient(160deg, ${T.halo1}33, ${T.halo2}1f 45%, ${T.glassFillStrong} 80%)`, border: `1px solid ${T.halo1}66`, boxShadow: T.haloGlow } },
     mid: { label: "Mid", emoji: "😐", color: T.accent, panel: { backgroundColor: T.glassFillStrong, border: `1px solid ${T.glassEdge}`, boxShadow: T.glassFloat } },
-    bottom: { label: "Bottom frag", emoji: "💀", color: T.danger, panel: { backgroundColor: T.dangerSoft, border: `1px solid ${T.danger}55`, boxShadow: T.glassFloat } },
+    bottom: { label: PLACE_NAME[j.metric].bottom, emoji: "💀", color: T.danger, panel: { backgroundColor: T.dangerSoft, border: `1px solid ${T.danger}55`, boxShadow: T.glassFloat } },
   }[j.standing];
   const inner = VERDICT_WIDTH - 2 * PAD;
   const ladderWidth = 360;
@@ -710,11 +712,12 @@ export function judgementTree(input: JudgementCardInput): Node {
       ),
     ),
     el("div", { gap: 30 },
+      ...(p.perf != null ? [stat("Score", String(p.perf))] : []),
       stat("ACS", String(p.acs ?? "—")),
       stat("K/D/A", p.kills === null ? "—" : `${p.kills}/${p.deaths}/${p.assists}`),
       stat("ADR", String(p.adr ?? "—")),
       stat("Taken", String(p.damageTaken ?? "—")),
-      stat("Head/body/legs %", p.hsPercent === null ? "—" : `${p.hsPercent}/${p.bodyPercent ?? "—"}/${p.legPercent ?? "—"}`),
+      stat("H/B/L %", p.hsPercent === null ? "—" : `${p.hsPercent}/${p.bodyPercent ?? "—"}/${p.legPercent ?? "—"}`),
     ),
     ...extras(p, names),
     el("div", { ...sans, fontSize: 24, lineHeight: 1.35, color: T.ink }, `“${input.line}”`),
@@ -724,7 +727,7 @@ export function judgementTree(input: JudgementCardInput): Node {
   const ladder = el(
     "div",
     { width: ladderWidth, flexDirection: "column", gap: 6, padding: 20, borderRadius: 26, backgroundColor: T.glassFill, border: `1px solid ${T.glassEdge}` },
-    el("div", { marginBottom: 6 }, overline(j.ranked.length > 5 ? "The lobby, by ACS" : "The team, by ACS", T.ink)),
+    el("div", { marginBottom: 6 }, overline(`${j.ranked.length > 5 ? "The lobby" : "The team"}, by ${j.metric === "perf" ? "score" : "ACS"}`, T.ink)),
     ...j.ranked.slice(0, 10).map((x, i) => {
       const isTarget = x.puuid === p.puuid;
       const isPointed = pointed?.puuid === x.puuid;
@@ -734,7 +737,7 @@ export function judgementTree(input: JudgementCardInput): Node {
         el("div", { ...mono, fontSize: 18, color: T.inkMuted, width: 26 }, `${i + 1}`),
         agentIcon(art, x, 32, 8),
         el("div", { ...sans, fontSize: 19, fontWeight: isTarget ? 600 : 400, color: isTarget ? look.color : T.ink, width: 180, overflow: "hidden", whiteSpace: "nowrap" }, nameOf(x)),
-        el("div", { ...mono, fontSize: 18, fontWeight: 600, color: T.ink, width: 50, justifyContent: "flex-end" }, String(x.acs ?? "—")),
+        el("div", { ...mono, fontSize: 18, fontWeight: 600, color: T.ink, width: 50, justifyContent: "flex-end" }, String(metricValue(x, j.metric) ?? "—")),
       );
     }),
   );
@@ -760,7 +763,7 @@ export function judgementTree(input: JudgementCardInput): Node {
       ),
     ),
     el("div", { gap: 24, alignItems: "flex-start" }, panel, ladder),
-    overline(`daily-drip · ranked by ACS · match ${j.recap.matchId.slice(0, 8)}`, T.lineStrong),
+    overline(`daily-drip · ranked by ${METRIC_NAME[j.metric]} · match ${j.recap.matchId.slice(0, 8)}`, T.lineStrong),
   );
 }
 
@@ -790,9 +793,10 @@ export const DEFAULT_LEGEND = {
   onBot: "People on the bot (linked, or following their Riot ID).",
   topAcs: "The match's top ACS.",
   cards: "Blame and praise",
-  top: "First on the team by ACS.",
+  score: "Performance Score, the game's own rating of a match, 0 to 500. Verdicts rank by it, or by ACS when it's missing.",
+  top: "First on the team by score.",
   mid: "Neither first nor last.",
-  bottom: "Last on the team by ACS.",
+  bottom: "Last on the team by score.",
   signature: "The agent's signature ability (E): times used.",
   ultimate: "Their ultimate (X): times used; red when never.",
   aces: "Aces in the match.",
@@ -846,9 +850,10 @@ export function legendTree(): Node {
   );
   const cards = section(
     L.cards,
-    row(word("👑 TOP FRAG", T.halo1), L.top),
+    row(word("SCORE"), L.score),
+    row(word("👑 TOP", T.halo1), L.top),
     row(word("😐 MID", T.accent), L.mid),
-    row(word("💀 BOTTOM FRAG", T.danger), L.bottom),
+    row(word("💀 BOTTOM", T.danger), L.bottom),
     row(chip("Healing Orb ×9"), L.signature),
     row(chip("Resurrection ×0", T.danger), L.ultimate),
     row(chip("Ace ×1", T.halo1), L.aces),

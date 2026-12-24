@@ -1,0 +1,187 @@
+{
+ "_source": "Numbers: VALORANT Wiki (wiki.playvalorant.com), read 2026-12-22, CC BY-SA 3.0. Tags: ours, assigned by hand. `text` keeps the wiki's own value where one number isn't enough.",
+ "_refill": "once = as bought; cooldown = comes back by time; kills = comes back by kills; fuel; pickup = pick the globule up; recall = comes back after recall or destruction; orbs = needs a soul orb",
+ "_patch": "13.11",
+ "agents": {
+  "Astra": {"role": "Controller", "abilities": {
+   "grenade": {"name": "Gravity Well", "tags": ["pull", "vulnerable"], "uses": 1, "cost": null, "lasts_s": 2, "cooldown_s": 60, "refill": "cooldown", "text": {"effect": "2.5 s Vulnerable"}},
+   "ability1": {"name": "Nova Pulse", "tags": ["concuss"], "uses": 1, "cost": null, "lasts_s": null, "cooldown_s": 60, "refill": "cooldown", "text": {"effect": "2.5 s Concuss"}},
+   "ability2": {"name": "Nebula", "tags": ["smoke"], "uses": 2, "cost": null, "lasts_s": 14.25, "cooldown_s": 35, "refill": "cooldown", "text": {"duration": "14.25 s (Nebula)/1 s (Dissipate)", "cooldown": "35 s (Nebula)"}},
+   "ultimate": {"name": "Cosmic Divide", "tags": ["wall"], "points": 7, "lasts_s": 21, "refill": "points", "text": {"duration": "21 s (effective total duration)"}}
+  }},
+  "Breach": {"role": "Initiator", "abilities": {
+   "grenade": {"name": "Aftershock", "tags": ["burst"], "uses": 1, "cost": 200, "lasts_s": null, "cooldown_s": null, "refill": "once", "text": {"damage": "80 per tick, 2 ticks within 0.6 s"}},
+   "ability1": {"name": "Flashpoint", "tags": ["flash"], "uses": 2, "cost": 250, "lasts_s": null, "cooldown_s": null, "refill": "once", "text": {"effect": "2.25 s Flash"}},
+   "ability2": {"name": "Fault Line", "tags": ["concuss"], "uses": 1, "cost": 0, "lasts_s": null, "cooldown_s": 50, "refill": "cooldown", "text": {"effect": "2.5 s Concuss"}},
+   "ultimate": {"name": "Rolling Thunder", "tags": ["concuss", "displace"], "points": 8, "lasts_s": null, "refill": "points", "text": {"effect": "7 m Knockback + 4 s Concuss"}}
+  }},
+  "Brimstone": {"role": "Controller", "abilities": {
+   "grenade": {"name": "Stim Beacon", "tags": ["buff"], "uses": 1, "cost": 200, "lasts_s": 12, "cooldown_s": null, "refill": "once"},
+   "ability1": {"name": "Incendiary", "tags": ["molly"], "uses": 1, "cost": 250, "lasts_s": 7, "cooldown_s": null, "refill": "once", "text": {"duration": "7 s (minimum at full size)", "damage": "60/s"}},
+   "ability2": {"name": "Sky Smoke", "tags": ["smoke"], "uses": 3, "cost": 100, "lasts_s": 19.25, "cooldown_s": null, "refill": "once"},
+   "ultimate": {"name": "Orbital Strike", "tags": ["molly"], "points": 8, "lasts_s": 3, "refill": "points", "text": {"duration": "3 s (minimum at full size)", "damage": "20 per tick, 6.67 ticks/sec"}}
+  }},
+  "Chamber": {"role": "Sentinel", "abilities": {
+   "grenade": {"name": "Trademark", "tags": ["trap", "slow"], "uses": 1, "cost": 200, "lasts_s": null, "cooldown_s": 30, "refill": "recall", "text": {"cooldown": "30 s (Recalled)", "effect": "4 s 50% Slow"}},
+   "ability1": {"name": "Headhunter", "tags": ["weapon"], "uses": null, "cost": 100, "lasts_s": null, "cooldown_s": null, "refill": "once", "text": {"damage": "159 Head, 55 Body, 46 Legs"}},
+   "ability2": {"name": "Rendezvous", "tags": ["mobility"], "uses": 1, "cost": 0, "lasts_s": 1.3, "cooldown_s": 30, "refill": "recall", "text": {"cooldown": "30 s (Used/Recalled)"}},
+   "ultimate": {"name": "Tour De Force", "tags": ["weapon", "slow"], "points": 8, "lasts_s": null, "refill": "points", "text": {"damage": "255 Head, 150 Body, 127 Legs", "effect": "4 s 50% Slow"}}
+  }},
+  "Clove": {"role": "Controller", "abilities": {
+   "grenade": {"name": "Pick-me-up", "tags": ["heal", "mobility"], "uses": 1, "cost": 200, "lasts_s": 10, "cooldown_s": null, "refill": "once"},
+   "ability1": {"name": "Meddle", "tags": ["decay"], "uses": 1, "cost": 250, "lasts_s": 5, "cooldown_s": null, "refill": "once", "text": {"effect": "90 HP max Decay"}},
+   "ability2": {"name": "Ruse", "tags": ["smoke"], "uses": 2, "cost": 150, "lasts_s": 14, "cooldown_s": 40, "refill": "cooldown", "text": {"duration": "14/6 s (Alive/Dead)"}},
+   "ultimate": {"name": "Not Dead Yet", "tags": ["revive"], "points": 8, "lasts_s": 10, "refill": "points"}
+  }},
+  "Cypher": {"role": "Sentinel", "abilities": {
+   "grenade": {"name": "Trapwire", "tags": ["trap", "reveal", "slow"], "uses": 2, "cost": 200, "lasts_s": null, "cooldown_s": null, "refill": "once", "text": {"damage": "5 (if zap activated)", "effect": "50% Slow, +1 s Slow if zap activated"}},
+   "ability1": {"name": "Cyber Cage", "tags": ["smoke"], "uses": 2, "cost": 100, "lasts_s": 7.25, "cooldown_s": null, "refill": "once"},
+   "ability2": {"name": "Spycam", "tags": ["reveal"], "uses": 1, "cost": 0, "lasts_s": null, "cooldown_s": 20, "refill": "recall", "text": {"cooldown": "Spycam: 20 s (Recalled)/45 s (Destroyed), Dart: 6 s", "effect": "Still-image Reveal every 2 s until dart removed"}},
+   "ultimate": {"name": "Neural Theft", "tags": ["reveal"], "points": 7, "lasts_s": null, "refill": "points", "text": {"effect": "Still-image Reveal"}}
+  }},
+  "Deadlock": {"role": "Sentinel", "abilities": {
+   "grenade": {"name": "Barrier Mesh", "tags": ["barrier"], "uses": 1, "cost": 300, "lasts_s": 30, "cooldown_s": null, "refill": "once"},
+   "ability1": {"name": "Sonic Sensor", "tags": ["trap", "concuss"], "uses": 2, "cost": 200, "lasts_s": null, "cooldown_s": null, "refill": "once", "text": {"effect": "2.5 s Concuss"}},
+   "ability2": {"name": "GravNet", "tags": ["slow"], "uses": 1, "cost": 0, "lasts_s": null, "cooldown_s": 50, "refill": "cooldown", "text": {"effect": "Forced crouch, 70% slow"}},
+   "ultimate": {"name": "Annihilation", "tags": ["detain"], "points": 7, "lasts_s": 10, "refill": "points", "text": {"effect": "7 s Cocoon"}}
+  }},
+  "Fade": {"role": "Initiator", "abilities": {
+   "grenade": {"name": "Prowler", "tags": ["nearsight"], "uses": 2, "cost": 250, "lasts_s": 2.5, "cooldown_s": null, "refill": "once", "text": {"effect": "2.75 s Nearsight"}},
+   "ability1": {"name": "Seize", "tags": ["pull", "decay"], "uses": 1, "cost": 200, "lasts_s": 4.5, "cooldown_s": null, "refill": "once", "text": {"effect": "Deafen, Tether, 75 HP Decay (restored over 5 s)"}},
+   "ability2": {"name": "Haunt", "tags": ["reveal"], "uses": 1, "cost": 0, "lasts_s": 1.5, "cooldown_s": 50, "refill": "cooldown", "text": {"effect": "Real-time Reveal, 12 s Trail"}},
+   "ultimate": {"name": "Nightfall", "tags": ["reveal", "decay"], "points": 8, "lasts_s": null, "refill": "points", "text": {"effect": "8 s Trail + Deafen, 75 HP Decay (restored over 12 s)"}}
+  }},
+  "Gekko": {"role": "Initiator", "abilities": {
+   "grenade": {"name": "Mosh Pit", "tags": ["molly", "burst"], "uses": 1, "cost": 250, "lasts_s": null, "cooldown_s": 15, "refill": "pickup", "text": {"cooldown": "15 s after picking the globule up", "damage": "10/sec during windup, then 25/50 per tick (Outer/Inner radius), 3 ticks within 0.2 s"}},
+   "ability1": {"name": "Wingman", "tags": ["concuss", "spike"], "uses": 1, "cost": 300, "lasts_s": 5, "cooldown_s": 15, "refill": "pickup", "text": {"duration": "5 s (without spike)", "cooldown": "15 s after picking the globule up", "effect": "2.5 s Concuss"}},
+   "ability2": {"name": "Dizzy", "tags": ["flash"], "uses": 1, "cost": 0, "lasts_s": 1, "cooldown_s": 15, "refill": "pickup", "text": {"cooldown": "15 s after picking the globule up", "effect": "1 s Blind (max potency)"}},
+   "ultimate": {"name": "Thrash", "tags": ["detain"], "points": 8, "lasts_s": 6, "refill": "points", "text": {"cooldown": "15 s after picking the globule up", "effect": "6 s Detain"}}
+  }},
+  "Harbor": {"role": "Controller", "abilities": {
+   "grenade": {"name": "Storm Surge", "tags": ["nearsight", "slow"], "uses": 1, "cost": 200, "lasts_s": null, "cooldown_s": null, "refill": "once", "text": {"effect": "2 s Nearsight + Slow"}},
+   "ability1": {"name": "High Tide", "tags": ["wall", "slow"], "uses": 1, "cost": 300, "lasts_s": 15, "cooldown_s": null, "refill": "once", "text": {"effect": "30% Slow"}},
+   "ability2": {"name": "Cove", "tags": ["smoke", "shield"], "uses": 1, "cost": null, "lasts_s": 19.25, "cooldown_s": 30, "refill": "cooldown"},
+   "ultimate": {"name": "Reckoning", "tags": ["wall", "nearsight", "slow"], "points": 7, "lasts_s": 7, "refill": "points", "text": {"duration": "7 s (if stopped)", "effect": "3 s Nearsight, 2 s Slow"}}
+  }},
+  "Hush": {"role": "Duelist", "abilities": {
+   "grenade": {"name": "Flow", "tags": ["mobility"], "uses": 1, "cost": 200, "lasts_s": null, "cooldown_s": null, "refill": "once"},
+   "ability1": {"name": "Flashbulb", "tags": ["flash"], "uses": 1, "cost": 250, "lasts_s": 3, "cooldown_s": null, "refill": "once", "text": {"duration": "3 s (Primary Fire) / 8 s (Alt Fire)", "effect": "1.5 s Flash"}},
+   "ability2": {"name": "Displacement", "tags": ["pull", "concuss"], "uses": 1, "cost": 0, "lasts_s": 3, "cooldown_s": null, "refill": "once", "text": {"duration": "3 s (Primary Fire) / 8 s (Alt Fire)", "effect": "1.4 s Concuss"}},
+   "ultimate": {"name": "Suspension", "tags": ["displace"], "points": 8, "lasts_s": 6, "refill": "points", "text": {"effect": "4s Levitate"}}
+  }},
+  "Iso": {"role": "Duelist", "abilities": {
+   "grenade": {"name": "Contingency", "tags": ["wall"], "uses": 1, "cost": 200, "lasts_s": 4.6, "cooldown_s": null, "refill": "once", "text": {"duration": "4.6 s (minimum at full size)"}},
+   "ability1": {"name": "Undercut", "tags": ["suppress", "vulnerable"], "uses": 1, "cost": 300, "lasts_s": null, "cooldown_s": null, "refill": "once", "text": {"effect": "4 s Vulnerable + Suppress"}},
+   "ability2": {"name": "Double Tap", "tags": ["shield"], "uses": 1, "cost": 0, "lasts_s": null, "cooldown_s": null, "refill": "once"},
+   "ultimate": {"name": "Kill Contract", "tags": ["duel"], "points": 7, "lasts_s": 13, "refill": "points"}
+  }},
+  "Jett": {"role": "Duelist", "abilities": {
+   "grenade": {"name": "Cloudburst", "tags": ["smoke"], "uses": 2, "cost": 200, "lasts_s": 2.5, "cooldown_s": null, "refill": "once"},
+   "ability1": {"name": "Updraft", "tags": ["mobility"], "uses": 1, "cost": 150, "lasts_s": 0.6, "cooldown_s": null, "refill": "once"},
+   "ability2": {"name": "Tailwind", "tags": ["mobility"], "uses": 1, "cost": 0, "lasts_s": 7.5, "cooldown_s": null, "refill": "kills", "text": {"duration": "7.5 s (Charged), 0.45 s (Dash)", "cooldown": "2 kill recharge"}},
+   "ultimate": {"name": "Blade Storm", "tags": ["weapon"], "points": 8, "lasts_s": null, "refill": "points", "text": {"damage": "150 Head, 50 Body, 42 Legs"}}
+  }},
+  "KAY/O": {"role": "Initiator", "abilities": {
+   "grenade": {"name": "FRAG/ment", "tags": ["molly"], "uses": 1, "cost": 200, "lasts_s": 4, "cooldown_s": null, "refill": "once", "text": {"damage": "25-60 per tick (Min. outer radius-Inner radius), 1 tick/sec"}},
+   "ability1": {"name": "FLASH/drive", "tags": ["flash"], "uses": 2, "cost": 250, "lasts_s": null, "cooldown_s": null, "refill": "once", "text": {"effect": "2.25 s Flash"}},
+   "ability2": {"name": "ZERO/point", "tags": ["suppress"], "uses": 1, "cost": 0, "lasts_s": null, "cooldown_s": 50, "refill": "cooldown", "text": {"effect": "8 s Suppression"}},
+   "ultimate": {"name": "NULL/cmd", "tags": ["suppress", "buff"], "points": 8, "lasts_s": 12, "refill": "points", "text": {"duration": "Overload: 12 s, Downed: 15 s", "effect": "4 s Suppression per pulse"}}
+  }},
+  "Killjoy": {"role": "Sentinel", "abilities": {
+   "grenade": {"name": "Nanoswarm", "tags": ["trap", "molly"], "uses": 2, "cost": 200, "lasts_s": 5, "cooldown_s": null, "refill": "once", "text": {"damage": "45/s"}},
+   "ability1": {"name": "Alarmbot", "tags": ["trap", "vulnerable"], "uses": 1, "cost": 200, "lasts_s": null, "cooldown_s": 20, "refill": "recall", "text": {"cooldown": "20 s (Recalled)", "effect": "4 s Vulnerable"}},
+   "ability2": {"name": "Turret", "tags": ["trap", "turret"], "uses": 1, "cost": 0, "lasts_s": null, "cooldown_s": 45, "refill": "recall", "text": {"cooldown": "45 s (Destroyed), 20 s (Recalled)", "damage": "0-20 m: 8, 20-35 m: 6, 35+ m: 4 (3 shots per burst)"}},
+   "ultimate": {"name": "Lockdown", "tags": ["detain"], "points": 9, "lasts_s": null, "refill": "points", "text": {"effect": "8 s Detain"}}
+  }},
+  "Miks": {"role": "Controller", "abilities": {
+   "grenade": {"name": "M-pulse", "tags": ["concuss", "heal"], "uses": 2, "cost": 250, "lasts_s": null, "cooldown_s": null, "refill": "once", "text": {"duration": "1 pulse per 2 s", "effect": "Max 2 s Concuss per pulse"}},
+   "ability1": {"name": "Harmonize", "tags": ["buff"], "uses": 1, "cost": 200, "lasts_s": 8, "cooldown_s": null, "refill": "once", "text": {"duration": "8 s, refreshed on kill"}},
+   "ability2": {"name": "Waveform", "tags": ["smoke"], "uses": 2, "cost": 100, "lasts_s": 16.75, "cooldown_s": null, "refill": "once"},
+   "ultimate": {"name": "Bassquake", "tags": ["displace", "slow"], "points": 8, "lasts_s": null, "refill": "points", "text": {"effect": "8 s Slow + Deafen"}}
+  }},
+  "Neon": {"role": "Duelist", "abilities": {
+   "grenade": {"name": "Fast Lane", "tags": ["wall"], "uses": 1, "cost": 300, "lasts_s": 4, "cooldown_s": null, "refill": "once"},
+   "ability1": {"name": "Relay Bolt", "tags": ["concuss"], "uses": 1, "cost": 200, "lasts_s": null, "cooldown_s": null, "refill": "once", "text": {"effect": "2.5 s Concuss"}},
+   "ability2": {"name": "High Gear", "tags": ["mobility"], "uses": 1, "cost": null, "lasts_s": 10, "cooldown_s": null, "refill": "fuel", "text": {"duration": "10 s max.", "cooldown": "2 kill recharge"}},
+   "ultimate": {"name": "Overdrive", "tags": ["weapon", "mobility"], "points": 8, "lasts_s": 20, "refill": "points", "text": {"duration": "20 s min.", "damage": "54-30 Head, 18-10 Body, 15-8 Legs (with falloff)"}}
+  }},
+  "Omen": {"role": "Controller", "abilities": {
+   "grenade": {"name": "Shrouded Step", "tags": ["mobility"], "uses": 2, "cost": 100, "lasts_s": null, "cooldown_s": null, "refill": "once"},
+   "ability1": {"name": "Paranoia", "tags": ["nearsight"], "uses": 1, "cost": 250, "lasts_s": null, "cooldown_s": null, "refill": "once", "text": {"effect": "2 s Nearsight"}},
+   "ability2": {"name": "Dark Cover", "tags": ["smoke"], "uses": 2, "cost": 150, "lasts_s": 15, "cooldown_s": 40, "refill": "cooldown"},
+   "ultimate": {"name": "From the Shadows", "tags": ["mobility"], "points": 7, "lasts_s": 4, "refill": "points"}
+  }},
+  "Phoenix": {"role": "Duelist", "abilities": {
+   "grenade": {"name": "Blaze", "tags": ["wall", "molly"], "uses": 1, "cost": 150, "lasts_s": 8, "cooldown_s": null, "refill": "once", "text": {"damage": "30/s"}},
+   "ability1": {"name": "Hot Hands", "tags": ["molly"], "uses": 1, "cost": 200, "lasts_s": 3.25, "cooldown_s": null, "refill": "once", "text": {"duration": "3.25 s (minimum at full size)", "damage": "60/s"}},
+   "ability2": {"name": "Curveball", "tags": ["flash"], "uses": 2, "cost": 250, "lasts_s": null, "cooldown_s": null, "refill": "kills", "text": {"cooldown": "2 kill recharge", "effect": "1.5 s Flash"}},
+   "ultimate": {"name": "Run it Back", "tags": ["revive"], "points": 7, "lasts_s": 10, "refill": "points"}
+  }},
+  "Raze": {"role": "Duelist", "abilities": {
+   "grenade": {"name": "Boom Bot", "tags": ["burst"], "uses": 1, "cost": 300, "lasts_s": 5, "cooldown_s": null, "refill": "once", "text": {"damage": "30-80 (Min. outer radius-Inner radius)"}},
+   "ability1": {"name": "Blast Pack", "tags": ["mobility", "burst"], "uses": 2, "cost": 200, "lasts_s": 5, "cooldown_s": null, "refill": "once", "text": {"damage": "20-50 (After arming)"}},
+   "ability2": {"name": "Paint Shells", "tags": ["burst"], "uses": 1, "cost": 0, "lasts_s": null, "cooldown_s": null, "refill": "kills", "text": {"cooldown": "2 kill recharge", "damage": "1-55 (Min. outer radius-Inner radius)"}},
+   "ultimate": {"name": "Showstopper", "tags": ["burst"], "points": 8, "lasts_s": 10, "refill": "points", "text": {"damage": "30-150 (Min. outer radius-Inner radius)"}}
+  }},
+  "Reyna": {"role": "Duelist", "abilities": {
+   "grenade": {"name": "Leer", "tags": ["nearsight"], "uses": 2, "cost": 250, "lasts_s": 1.6, "cooldown_s": null, "refill": "once"},
+   "ability1": {"name": "Devour", "tags": ["heal"], "uses": 2, "cost": 200, "lasts_s": 3, "cooldown_s": null, "refill": "orbs", "text": {"duration": "3/2.5 s (Standard/Empress)"}},
+   "ability2": {"name": "Dismiss", "tags": ["intangible"], "uses": 2, "cost": 200, "lasts_s": 1.5, "cooldown_s": null, "refill": "orbs"},
+   "ultimate": {"name": "Empress", "tags": ["buff", "heal"], "points": 7, "lasts_s": null, "refill": "points"}
+  }},
+  "Sage": {"role": "Sentinel", "abilities": {
+   "grenade": {"name": "Barrier Orb", "tags": ["barrier"], "uses": 1, "cost": 300, "lasts_s": 40, "cooldown_s": null, "refill": "once"},
+   "ability1": {"name": "Slow Orb", "tags": ["slow"], "uses": 2, "cost": 200, "lasts_s": 7, "cooldown_s": null, "refill": "once", "text": {"effect": "50% Slow"}},
+   "ability2": {"name": "Healing Orb", "tags": ["heal"], "uses": 1, "cost": 0, "lasts_s": 5, "cooldown_s": 45, "refill": "cooldown"},
+   "ultimate": {"name": "Resurrection", "tags": ["revive"], "points": 7, "lasts_s": 3.3, "refill": "points"}
+  }},
+  "Skye": {"role": "Initiator", "abilities": {
+   "grenade": {"name": "Regrowth", "tags": ["heal"], "uses": 1, "cost": 150, "lasts_s": null, "cooldown_s": null, "refill": "once"},
+   "ability1": {"name": "Trailblazer", "tags": ["concuss", "reveal"], "uses": 1, "cost": 300, "lasts_s": 6, "cooldown_s": null, "refill": "once", "text": {"damage": "30 (Direct contact)", "effect": "2.5-4 s Concuss (Edge-Center)"}},
+   "ability2": {"name": "Guiding Light", "tags": ["flash"], "uses": 2, "cost": 250, "lasts_s": 2, "cooldown_s": 50, "refill": "cooldown", "text": {"effect": "1-2.25 s Flash"}},
+   "ultimate": {"name": "Seekers", "tags": ["nearsight", "slow"], "points": 8, "lasts_s": 15, "refill": "points", "text": {"effect": "3 s Nearsight, 5 s 60% Slow"}}
+  }},
+  "Sova": {"role": "Initiator", "abilities": {
+   "grenade": {"name": "Owl Drone", "tags": ["reveal"], "uses": 1, "cost": 400, "lasts_s": 7, "cooldown_s": null, "refill": "once", "text": {"cooldown": "Dart: 5 s", "effect": "0.6 s real-time Reveals"}},
+   "ability1": {"name": "Shock Bolt", "tags": ["burst"], "uses": 2, "cost": 150, "lasts_s": null, "cooldown_s": null, "refill": "once", "text": {"damage": "1-75 (Min. outer radius-Inner radius)"}},
+   "ability2": {"name": "Recon Bolt", "tags": ["reveal"], "uses": 1, "cost": 0, "lasts_s": 3.2, "cooldown_s": 50, "refill": "cooldown", "text": {"effect": "0.75 s real-time Reveals"}},
+   "ultimate": {"name": "Hunter's Fury", "tags": ["burst", "reveal"], "points": 8, "lasts_s": 6, "refill": "points", "text": {"damage": "80", "effect": "1 s real-time Reveal"}}
+  }},
+  "Tejo": {"role": "Initiator", "abilities": {
+   "grenade": {"name": "Stealth Drone", "tags": ["reveal", "suppress"], "uses": 1, "cost": 400, "lasts_s": 6, "cooldown_s": null, "refill": "once", "text": {"effect": "Still-image Reveal, 8 s Suppress"}},
+   "ability1": {"name": "Special Delivery", "tags": ["concuss", "burst"], "uses": 1, "cost": 200, "lasts_s": null, "cooldown_s": null, "refill": "once", "text": {"damage": "20-35 (Min. outer radius-Inner radius)", "effect": "2.5 s Concuss"}},
+   "ability2": {"name": "Guided Salvo", "tags": ["burst"], "uses": 2, "cost": 150, "lasts_s": null, "cooldown_s": null, "refill": "once", "text": {"damage": "50-65 per tick (Min. outer radius-Inner radius), 3 ticks within 1.6 s"}},
+   "ultimate": {"name": "Armageddon", "tags": ["burst"], "points": 9, "lasts_s": null, "refill": "points", "text": {"damage": "60 per tick, 4 ticks over 1 s per segment"}}
+  }},
+  "Veto": {"role": "Sentinel", "abilities": {
+   "grenade": {"name": "Crosscut", "tags": ["mobility"], "uses": 2, "cost": 200, "lasts_s": 1.6, "cooldown_s": null, "refill": "once"},
+   "ability1": {"name": "Chokehold", "tags": ["trap", "pull", "decay"], "uses": 1, "cost": 200, "lasts_s": 4.5, "cooldown_s": null, "refill": "once", "text": {"effect": "Deafen, Tether, 75 HP Decay (restored over 4.5 s)"}},
+   "ability2": {"name": "Interceptor", "tags": ["antiutil"], "uses": 1, "cost": 0, "lasts_s": 9, "cooldown_s": 45, "refill": "recall", "text": {"cooldown": "45 s (Destroyed), 20 s (Recalled)", "damage": "800/s"}},
+   "ultimate": {"name": "Evolution", "tags": ["buff", "heal"], "points": 7, "lasts_s": null, "refill": "points"}
+  }},
+  "Viper": {"role": "Controller", "abilities": {
+   "grenade": {"name": "Snake Bite", "tags": ["molly", "vulnerable"], "uses": 1, "cost": 300, "lasts_s": 6.5, "cooldown_s": null, "refill": "once", "text": {"damage": "12.5/s", "effect": "2 s Vulnerable"}},
+   "ability1": {"name": "Poison Cloud", "tags": ["smoke", "decay"], "uses": 1, "cost": 200, "lasts_s": null, "cooldown_s": null, "refill": "fuel", "text": {"duration": "While fuel lasts: 12 s max, 8.5 s with both on; minimum 2 s", "cooldown": "5 s (after deactivation)", "effect": "Toxin"}},
+   "ability2": {"name": "Toxic Screen", "tags": ["wall", "decay"], "uses": 1, "cost": 0, "lasts_s": null, "cooldown_s": null, "refill": "fuel", "text": {"duration": "While fuel lasts: 12 s max, 8.5 s with both on; minimum 2 s", "cooldown": "5 s (after deactivation)", "effect": "Toxin"}},
+   "ultimate": {"name": "Viper's Pit", "tags": ["smoke", "decay"], "points": 9, "lasts_s": 8, "refill": "points", "text": {"duration": "Indefinite whenever Viper is within, 8 s timer if she exits", "effect": "Toxin"}}
+  }},
+  "Vyse": {"role": "Sentinel", "abilities": {
+   "grenade": {"name": "Razorvine", "tags": ["trap", "slow"], "uses": 2, "cost": 150, "lasts_s": 6, "cooldown_s": null, "refill": "once", "text": {"damage": "10 per 1.25 meters traveled", "effect": "15% Slow"}},
+   "ability1": {"name": "Shear", "tags": ["trap", "barrier"], "uses": 1, "cost": 200, "lasts_s": 6, "cooldown_s": null, "refill": "once"},
+   "ability2": {"name": "Arc Rose", "tags": ["flash"], "uses": 1, "cost": 0, "lasts_s": null, "cooldown_s": 45, "refill": "recall", "text": {"cooldown": "45 s (Destroyed), 20 s (Used or Recalled)", "effect": "2 s Flash"}},
+   "ultimate": {"name": "Steel Garden", "tags": ["disarm"], "points": 8, "lasts_s": null, "refill": "points", "text": {"effect": "8 s Jammed"}}
+  }},
+  "Waylay": {"role": "Duelist", "abilities": {
+   "grenade": {"name": "Saturate", "tags": ["slow"], "uses": 1, "cost": 300, "lasts_s": null, "cooldown_s": null, "refill": "once", "text": {"effect": "3 s Hinder"}},
+   "ability1": {"name": "Lightspeed", "tags": ["mobility"], "uses": 1, "cost": 300, "lasts_s": 0.45, "cooldown_s": null, "refill": "once", "text": {"duration": "0.45 s per dash"}},
+   "ability2": {"name": "Refract", "tags": ["mobility"], "uses": 1, "cost": 0, "lasts_s": 8, "cooldown_s": null, "refill": "kills", "text": {"duration": "8 s (Charged), 0.35-2 s (Travel time)", "cooldown": "2 kill recharge"}},
+   "ultimate": {"name": "Convergent Paths", "tags": ["slow", "mobility"], "points": 8, "lasts_s": null, "refill": "points", "text": {"effect": "6 s Hinder"}}
+  }},
+  "Yoru": {"role": "Duelist", "abilities": {
+   "grenade": {"name": "Fakeout", "tags": ["decoy", "flash"], "uses": 1, "cost": 200, "lasts_s": 10, "cooldown_s": null, "refill": "once", "text": {"effect": "2 s Flash (if triggered)"}},
+   "ability1": {"name": "Blindside", "tags": ["flash"], "uses": 1, "cost": 250, "lasts_s": null, "cooldown_s": null, "refill": "once", "text": {"effect": "1.5 s Flash"}},
+   "ability2": {"name": "Gatecrash", "tags": ["mobility"], "uses": 2, "cost": 150, "lasts_s": 20, "cooldown_s": null, "refill": "kills", "text": {"cooldown": "2 kill recharge"}},
+   "ultimate": {"name": "Dimensional Drift", "tags": ["intangible"], "points": 8, "lasts_s": 10, "refill": "points"}
+  }}
+ }
+}
