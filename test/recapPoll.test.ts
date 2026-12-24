@@ -246,3 +246,22 @@ test("a failing verdict doesn't undo the recap", async () => {
   await x.poller.poll(x.recap.roster[OWNER]!, { sweep: false });
   expect(x.recap.postedMatches[0]?.matchId).toBe("m-1");
 });
+
+test("a match read through Riot is topped up before it's posted, judged and logged; late RR reaches the log", async () => {
+  const m = match("m-1");
+  const rr: Record<string, RrUpdate[]> = {};
+  const logged: [number | null | undefined, unknown][] = [];
+  const judged: (number | null | undefined)[] = [];
+  const x = setup(rosterWithOwnerAndMember(), fakePd({ matches: [m], rr }), null, {
+    topUp: async (r) => ({ ...r, players: r.players.map((p) => ({ ...p, perf: 250 })) }),
+    remember: (r, now) => void logged.push([r.players[0]!.perf, now["p-owner"]]),
+    verdict: async (r) => void judged.push(r.players[0]!.perf),
+  });
+  await x.poller.poll(x.recap.roster[OWNER]!, { sweep: false });
+  expect(judged).toEqual([250]);
+  expect(logged).toEqual([[250, "pending"]]);
+  rr["p-owner"] = [rrUpdate("m-1", 21)];
+  x.advance(5 * MIN);
+  await x.poller.poll(x.recap.roster[OWNER]!, { sweep: false });
+  expect(logged.at(-1)).toEqual([250, rrUpdate("m-1", 21)]);
+});

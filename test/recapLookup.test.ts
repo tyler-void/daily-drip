@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Henrik } from "../src/henrik.ts";
-import { createMatchCache, findMatch, nthMatch, parseMatchPick, type Person, playerChoices, recentMatches, resolvePlayer } from "../src/recapLookup.ts";
+import { matchToJudge, createMatchCache, findMatch, nthMatch, parseMatchPick, type Person, playerChoices, recentMatches, resolvePlayer } from "../src/recapLookup.ts";
 import type { MatchRecap } from "../src/recap.ts";
 import type { PdApi } from "../src/recapPoll.ts";
 import { LoginDeadError } from "../src/riot/login.ts";
@@ -96,4 +96,14 @@ test("recent matches: a linked person's list comes from their session, with deta
   };
   const list = await recentMatches({ kind: "person", person: people[0]! }, 10, { pd, henrik: null, cache });
   expect(list.map((m) => [m.matchId, m.recap === known])).toEqual([["m-1", true], ["m-2", false]]);
+});
+
+test("a match about to be judged gets its scores, and keeps them for the next click", async () => {
+  const bare = { matchId: "aaaaaaaa-0000-0000-0000-000000000000", completed: true, players: [{ puuid: "x", perf: null }] } as never;
+  const scored = { matchId: "aaaaaaaa-0000-0000-0000-000000000000", completed: true, players: [{ puuid: "x", perf: 200 }] } as never;
+  const cache = createMatchCache();
+  cache.set(bare);
+  const deps = { pd: null, henrik: null, cache, topUp: async () => scored };
+  expect(await matchToJudge("aaaaaaaa-0000-0000-0000-000000000000", [], deps)).toBe(scored);
+  expect(cache.get("aaaaaaaa-0000-0000-0000-000000000000")).toBe(scored);
 });

@@ -11,7 +11,7 @@ const ENOUGH = 10;
 
 export interface RoleProfile {
   matches: number;
-  /** The role of at least half their matches, "flex" when none is, null under 10 matches. */
+  /** The role of at least half their matches, "flex" when none is or two are, null under 10 matches. */
   main: string | null;
   /** Share of matches per role, most played first. */
   shares: { role: string; percent: number }[];
@@ -36,7 +36,7 @@ export function roleProfile(rows: MatchRow[], puuid: string): RoleProfile {
   const top = roles[0];
   return {
     matches: mine.length,
-    main: mine.length < ENOUGH || !top ? null : top[1] / mine.length >= 0.5 ? top[0] : "flex",
+    main: mine.length < ENOUGH || !top ? null : top[1] / mine.length >= 0.5 && roles[1]?.[1] !== top[1] ? top[0] : "flex",
     shares: roles.map(([role, n]) => ({ role, percent: Math.round((100 * n) / mine.length) })),
     topAgents: count((r) => (r.agent === "?" ? null : r.agent)).slice(0, 3).map(([a]) => a),
   };

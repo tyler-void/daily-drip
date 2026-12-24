@@ -1,12 +1,13 @@
 import { afterEach, expect, test } from "bun:test";
 import type { CatalogNames } from "../src/catalog.ts";
 import { coachPrompt, scoreParts } from "../src/coach.ts";
-import { kitFacts, kitProblems, KITS, missingJob, usage } from "../src/kits.ts";
+import { KIT_RULE, kitFacts, kitProblems, KITS, missingJob, usage } from "../src/kits.ts";
 import type { MatchRow } from "../src/matchLog.ts";
 import { withPerformance } from "../src/performance.ts";
 import { type MatchRecap, type RecapPlayer, recapFromHenrikMatch } from "../src/recap.ts";
 import { roleFact, roleProfile, setRoleProfiles } from "../src/roles.ts";
-import { captionPrompt, factSheet, grounded, judge, judgementPrompt, metricFor, pickVerdict, rank } from "../src/verdict.ts";
+import { DEFAULT_STRINGS } from "../src/strings.ts";
+import { cannedAppeal, cannedCaptions, cannedJudgement, captionPrompt, factSheet, grounded, judge, judgementPrompt, metricFor, pickVerdict, rank } from "../src/verdict.ts";
 
 const AGENTS = Object.keys(KITS);
 const id = (agent: string) => agent.toLowerCase();
@@ -43,23 +44,30 @@ test("a Sentinel with low ACS and a high Performance Score isn't blamed; one mis
 });
 
 test("HenrikDev's score is read rounded, its parts as they are, and missing stays null", () => {
-  const raw = (performance: unknown) => ({ metadata: { match_id: "m", is_completed: true }, rounds: [{}], players: [{ puuid: "a", team_id: "Blue", stats: { score: 200 }, performance }] });
-  const read = (performance: unknown) => recapFromHenrikMatch(raw(performance))!.players[0]!;
+  const raw = (performance: unknown, queue: string) => ({ metadata: { match_id: "m", is_completed: true, queue: { id: queue } }, rounds: [{}], players: [{ puuid: "a", team_id: "Blue", stats: { score: 200 }, performance }] });
+  const read = (performance: unknown, queue = "competitive") => recapFromHenrikMatch(raw(performance, queue))!.players[0]!;
   expect(read({ score: 211.6, breakdown: { adjusted_kills: 0.8, adjusted_deaths: -0.7, plants: null } })).toMatchObject({ perf: 212, perfParts: { kills: 0.8, deaths: -0.7, plants: null, defuses: null } });
   expect(read(undefined)).toMatchObject({ perf: null, perfParts: null });
   expect(read({ score: null })).toMatchObject({ perf: null });
+  expect(read({ score: 300 }, "deathmatch")).toMatchObject({ perf: null }); // not that mode's scoreboard
 });
 
 test("a match read through Riot gets its scores from HenrikDev, and goes out without them when that fails", async () => {
-  const riot = match([P("a", "Jett", 200, null), P("b", "Omen", 150, null)]);
+  let n = 0;
+  const riotMatch = () => ({ ...match([P("a", "Jett", 200, null), P("b", "Omen", 150, null)]), matchId: `riot-${++n}` });
+  const riot = riotMatch();
   const henrik = match([P("b", "Omen", 1, 300), P("a", "Jett", 1, 250)]);
   let asked = 0;
   const api = (answer: () => Promise<MatchRecap | null>) => ({ match: async () => (asked++, answer()) });
   const full = await withPerformance(riot, api(async () => henrik), "ap");
   expect(full.players.map((p) => [p.puuid, p.acs, p.perf])).toEqual([["a", 200, 250], ["b", 150, 300]]);
-  expect(await withPerformance(riot, api(async () => { throw new Error("down"); }), "ap")).toBe(riot);
-  expect(await withPerformance(riot, api(async () => null), "ap")).toBe(riot);
-  expect(await withPerformance(riot, api(() => new Promise(() => {})), "ap", 5)).toBe(riot);
+  for (const [answer, wait] of [[async () => { throw new Error("down"); }], [async () => null], [() => new Promise<null>(() => {}), 5], [async () => match([P("a", "Jett", 1, null)])]] as [() => Promise<MatchRecap | null>, number?][]) {
+    const r = riotMatch();
+    expect(await withPerformance(r, api(answer), "ap", wait)).toBe(r);
+    asked = 0;
+    expect(await withPerformance(r, api(async () => henrik), "ap")).toBe(r); // a miss isn't asked for again right away
+    expect(asked).toBe(0);
+  }
   asked = 0;
   for (const skip of [full, { ...riot, queue: "deathmatch" }, { ...riot, completed: false }]) expect(await withPerformance(skip, api(async () => henrik), "ap")).toBe(skip);
   expect(await withPerformance(riot, null, "ap")).toBe(riot);
@@ -73,7 +81,8 @@ const row = (n: number, agent: string, extra: Partial<MatchRow> = {}): MatchRow 
 test("the usual role: half of the last 30 competitive matches, else flex, nothing under 10", () => {
   const many = (agent: string, n: number, from: number, extra = {}) => Array.from({ length: n }, (_, i) => row(from + i, agent, extra));
   expect(roleProfile(many("Jett", 9, 0), "a").main).toBeNull();
-  expect(roleProfile([...many("Jett", 5, 0), ...many("Omen", 5, 5)], "a")).toMatchObject({ matches: 10, main: "Controller", shares: [{ percent: 50 }, { percent: 50 }] });
+  expect(roleProfile([...many("Jett", 5, 0), ...many("Omen", 5, 5)], "a")).toMatchObject({ matches: 10, main: "flex", shares: [{ percent: 50 }, { percent: 50 }] });
+  expect(roleProfile([...many("Jett", 5, 0), ...many("Omen", 3, 5), ...many("Sova", 2, 8)], "a").main).toBe("Duelist");
   expect(roleProfile([...many("Jett", 4, 0), ...many("Omen", 3, 4), ...many("Sova", 3, 7)], "a").main).toBe("flex");
   // Only the latest 30 count, only competitive ones, only theirs; a logged role beats today's.
   expect(roleProfile([...many("Omen", 40, 0), ...many("Jett", 30, 100), ...many("Sage", 50, 200, { queue: "unrated" }), ...many("Sage", 50, 200, { puuid: "b" })], "a")).toMatchObject({ main: "Duelist", topAgents: ["Jett"] });
@@ -115,6 +124,49 @@ test("a job nobody could do: only for a full team, and Viper's smoke counts as a
   expect(missingJob(["Jett", "Raze"])).toBeNull();
   expect(missingJob(["Jett", "Raze", "Sova", "Killjoy", undefined])).toBeNull();
   expect(missingJob(["Jett", "Raze", "Sova", "Killjoy", "Nova"])).toBeNull();
+});
+
+test("the line about smokes is true: Sage's and Neon's walls don't make it false", () => {
+  expect(missingJob(["Neon", "Raze", "Sova", "Killjoy", "Sage"])).toBe("block");
+  expect(DEFAULT_STRINGS.gapBlock).not.toMatch(/wall|block/i);
+  for (const [agent, name] of [["Hush", "Displacement"], ["Clove", "Pick-me-up"]] as const) expect(Object.values(KITS[agent]!.abilities).find((k) => k.name === name)?.refill).toBe("kills");
+});
+
+test("built-in and own lines give the number people were ranked by, and don't mock last place's aim", () => {
+  const top = P("top", "Killjoy", 120, 330);
+  const last = P("last", "Jett", 280, 150, { kills: 27, deaths: 17 });
+  const m = match([top, P("b", "Omen", 200, 240), P("c", "Sova", 190, 220), last]);
+  const said: string[] = [];
+  for (let n = 0; n < 12; n++) {
+    const v = pickVerdict(m, ["top", "last"], "both")!;
+    const c = cannedCaptions(v, (p) => p.puuid, n);
+    said.push(c.best!, c.worst!);
+    for (const who of ["top", "last"]) for (const mode of ["blame", "praise"] as const) said.push(cannedJudgement(judge(m, who, mode)!, (p) => p.puuid, n), cannedAppeal({ mode, recap: m, player: who === "top" ? top : last }, (p) => p.puuid, n));
+  }
+  const all = said.join("\n");
+  expect(all).toContain("330 Performance Score");
+  expect(all).toContain("150 Performance Score");
+  expect(all).not.toMatch(/ACS|decorative|top.frag|bottom.frag|sixth player/i);
+  // Without scores, ACS as before.
+  const plain = match([P("a", "Jett", 280, null), P("b", "Omen", 200, null), P("c", "Sova", 90, null)]);
+  expect(Array.from({ length: 6 }, (_, n) => cannedJudgement(judge(plain, "a", "praise")!, (p) => p.puuid, n)).join()).toContain("280 ACS");
+});
+
+test("one teammate without a score: the squad and the facts use the same measure", () => {
+  const m = match([P("a", "Jett", 280, 150), P("b", "Omen", 120, 330), P("c", "Sova", 190, null)]);
+  const v = pickVerdict(m, ["a", "b"], "both")!;
+  expect([v.metric, v.best?.puuid]).toEqual(["acs", "a"]);
+  expect(captionPrompt(v, names, 0, "mvp").system).toContain("best by ACS");
+  expect(factSheet(m, v.best!, names).text).toContain("Their place by ACS: #1 of 3");
+  const enemy = { ...P("e", "Sage", 100, null), teamId: "Red" };
+  const lobby = match([P("a", "Jett", 280, 150), P("b", "Omen", 120, 330), P("c", "Sova", 190, 200), enemy]);
+  expect(factSheet(lobby, lobby.players[1]!, names).text).toContain("Their place by Performance Score: #1 of 3 on their team (TOP SCORE), #3 of 4 in the lobby by ACS.");
+});
+
+test("both prompts carry the rule on what casts can't say", () => {
+  const m = match([P("a", "Omen", 200, 200), P("b", "Jett", 210, 210), P("c", "Sova", 220, 220)]);
+  expect(coachPrompt(m, ["a"], names).prompt).toContain(KIT_RULE);
+  expect(judgementPrompt(judge(m, "a", "blame")!, names).system).toContain(KIT_RULE);
 });
 
 test("an ability's own numbers can't be quoted as the player's", () => {

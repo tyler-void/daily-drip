@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { backupFile, createMatchLog, type MatchRow, publicRow, rowsOf } from "../src/matchLog.ts";
@@ -68,6 +68,18 @@ test("a file that can't be read stops the write instead of being replaced by one
   await writeFile(file, `${JSON.stringify(OLD)}\n`);
   await log.add(match("m1"), ME, names);
   expect(await lines()).toHaveLength(2);
+});
+
+test("a line added by hand while the bot runs survives the next match, and a broken-off backup isn't trusted", async () => {
+  await writeFile(file, `${JSON.stringify(OLD)}\n`);
+  await writeFile(`${backupFile(file)}.tmp`, "half a ba"); // a crash during an earlier try
+  const log = createMatchLog(file);
+  expect(await log.rows()).toHaveLength(1);
+  await writeFile(file, `${JSON.stringify(OLD)}\n${JSON.stringify({ ...OLD, matchId: "by hand" })}\n`);
+  await log.add(match("m1"), ME, names);
+  expect((await lines()).map((l) => JSON.parse(l).matchId)).toEqual(["old", "by hand", "m1"]);
+  expect(await readFile(backupFile(file), "utf8")).toContain("by hand");
+  expect((await stat(file)).mode & 0o777).toBe(0o644); // the other bot's copier reads it
 });
 
 test("matches that end together are all kept", async () => {

@@ -28,7 +28,7 @@
    "ultimate": {"name": "Tour De Force", "tags": ["weapon", "slow"], "points": 8, "lasts_s": null, "refill": "points", "text": {"damage": "255 Head, 150 Body, 127 Legs", "effect": "4 s 50% Slow"}}
   }},
   "Clove": {"role": "Controller", "abilities": {
-   "grenade": {"name": "Pick-me-up", "tags": ["heal", "mobility"], "uses": 1, "cost": 200, "lasts_s": 10, "cooldown_s": null, "refill": "once"},
+   "grenade": {"name": "Pick-me-up", "tags": ["heal", "mobility"], "uses": 1, "cost": 200, "lasts_s": 10, "cooldown_s": null, "refill": "kills"},
    "ability1": {"name": "Meddle", "tags": ["decay"], "uses": 1, "cost": 250, "lasts_s": 5, "cooldown_s": null, "refill": "once", "text": {"effect": "90 HP max Decay"}},
    "ability2": {"name": "Ruse", "tags": ["smoke"], "uses": 2, "cost": 150, "lasts_s": 14, "cooldown_s": 40, "refill": "cooldown", "text": {"duration": "14/6 s (Alive/Dead)"}},
    "ultimate": {"name": "Not Dead Yet", "tags": ["revive"], "points": 8, "lasts_s": 10, "refill": "points"}
@@ -66,7 +66,7 @@
   "Hush": {"role": "Duelist", "abilities": {
    "grenade": {"name": "Flow", "tags": ["mobility"], "uses": 1, "cost": 200, "lasts_s": null, "cooldown_s": null, "refill": "once"},
    "ability1": {"name": "Flashbulb", "tags": ["flash"], "uses": 1, "cost": 250, "lasts_s": 3, "cooldown_s": null, "refill": "once", "text": {"duration": "3 s (Primary Fire) / 8 s (Alt Fire)", "effect": "1.5 s Flash"}},
-   "ability2": {"name": "Displacement", "tags": ["pull", "concuss"], "uses": 1, "cost": 0, "lasts_s": 3, "cooldown_s": null, "refill": "once", "text": {"duration": "3 s (Primary Fire) / 8 s (Alt Fire)", "effect": "1.4 s Concuss"}},
+   "ability2": {"name": "Displacement", "tags": ["pull", "concuss"], "uses": 1, "cost": 0, "lasts_s": 3, "cooldown_s": null, "refill": "kills", "text": {"duration": "3 s (Primary Fire) / 8 s (Alt Fire)", "effect": "1.4 s Concuss"}},
    "ultimate": {"name": "Suspension", "tags": ["displace"], "points": 8, "lasts_s": 6, "refill": "points", "text": {"effect": "4s Levitate"}}
   }},
   "Iso": {"role": "Duelist", "abilities": {

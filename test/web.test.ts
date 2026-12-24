@@ -9,14 +9,14 @@ const catalog = {
   tiers: { p: { name: "Premium", color: "d1548d" } },
 } as never;
 
-function setup(now = 1_800_000_000_000) {
+function setup(now = 1_800_000_000_000, rows: unknown[] = []) {
   let wishlist: string[] = [];
   const shop = { currentSnapshot: () => null, runShop: async () => { throw new Error("no"); }, getWishlist: () => wishlist, setWishlist: async (e: string[]) => void (wishlist = e) };
   const snap = { fetchedAt: "", expiresAt: "2030-01-01T00:00:00.000Z", hash: "", offers: [{ levelUuid: "c", name: "Prime Classic", iconUrl: null, vp: 875, tier: null }], owned: ["Reaver Knife"] };
   const web = createWeb({
     baseUrl: "https://drip.example.com", key: KEY, catalog: () => catalog, shopFor: (id) => (id === USER ? shop : null), snapshotOf: () => snap, webDir: "web", fontDir: "fonts", now: () => now,
     shops: () => [{ userId: USER, name: "tester#0001", snapshot: snap }],
-    matches: async () => [],
+    matches: async () => rows as never,
     settings: { get: () => ({ recap: null, recapsOn: true, dead: false }), act: async () => "ok" },
   });
   const call = (path: string, init: RequestInit = {}) => web.handle(new Request(`https://drip.example.com${path}`, init));
@@ -124,4 +124,13 @@ test("agents: a snapshot without the owned list is fetched again, at most every 
   expect((await agents()).ownedKnown).toBe(true); // half an hour later it tries again, and gets it
   expect((await agents()).ownedKnown).toBe(true); // from the snapshot now: no more fetches
   expect(runs).toBe(2);
+});
+
+test("/api/stats: the page's fields only, never a Discord ID or what else the log holds", async () => {
+  const x = setup(undefined, [{ matchId: "m", at: "2026-12-24T00:00:00.000Z", queue: "competitive", map: "Ascent", puuid: "p", riotName: "a#1", agent: "Jett", result: "win", kills: 1, deaths: 2, assists: 3, acs: 200, adr: 100, hs: 20, rounds: 20, v: 2, discordUserId: "424242", lobby: { acs: 200 }, rrAfter: 45 }]);
+  const link = decodeURIComponent(new URL(x.web.linkFor(USER)).hash.slice(1));
+  const { session } = (await (await x.call("/api/session", { method: "POST", body: JSON.stringify({ link }) })).json()) as { session: string };
+  const text = await (await x.call("/api/stats", { headers: { authorization: `Bearer ${session}` } })).text();
+  expect(text).toContain('"acs":200');
+  expect(text).not.toMatch(/424242|discordUserId|lobby|rrAfter/);
 });

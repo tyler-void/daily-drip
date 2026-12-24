@@ -7,8 +7,7 @@
 // didn't write) and never overwrites what they had. The file is rewritten through a temp file, and a
 // file that can't be read stops the write: treating it as empty would erase everyone's history.
 
-import { constants } from "node:fs";
-import { copyFile, readFile } from "node:fs/promises";
+import { copyFile, readFile, rename, stat } from "node:fs/promises";
 import type { CatalogNames } from "./catalog.ts";
 import { errorCode, writeFileAtomic } from "./files.ts";
 import type { MatchRecap, RecapPlayer } from "./recap.ts";
@@ -155,6 +154,8 @@ export const backupFile = (file: string) => file.replace(/(\.jsonl)?$/, ".v1$1")
 
 export function createMatchLog(file: string): MatchLog {
   let cache: { rows: MatchRow[]; unread: string[] } | null = null;
+  /** The rows as last read, while the file is being read again. */
+  let known: MatchRow[] | null = null;
   let last: Promise<unknown> = Promise.resolve();
 
   async function load() {
@@ -175,10 +176,12 @@ export function createMatchLog(file: string): MatchLog {
       }
     }
     cache = { rows, unread };
+    known = rows;
     return cache;
   }
 
   async function add(recap: MatchRecap, tracked: Set<string>, names: CatalogNames | null, context?: LogContext) {
+    cache = null; // read again: a line someone added to the file since must survive the rewrite
     const have = await load();
     const rows = [...have.rows];
     let changed = false;
@@ -194,12 +197,19 @@ export function createMatchLog(file: string): MatchLog {
     }
     if (!changed) return;
     if (have.rows.some((r) => !r.v)) {
-      await copyFile(file, backupFile(file), constants.COPYFILE_EXCL).catch((err: unknown) => {
-        if (errorCode(err) !== "EEXIST") throw err; // no backup, no rewrite
+      const backup = backupFile(file);
+      const exists = await stat(backup).then(() => true, (err: unknown) => {
+        if (errorCode(err) === "ENOENT") return false;
+        throw err; // no backup, no rewrite
       });
+      if (!exists) {
+        await copyFile(file, `${backup}.tmp`); // under its real name only once it's whole
+        await rename(`${backup}.tmp`, backup);
+      }
     }
     await writeFileAtomic(file, `${[...rows.map((r) => JSON.stringify(r)), ...have.unread].join("\n")}\n`, 0o644);
     cache = { rows, unread: have.unread };
+    known = rows;
   }
 
   return {
@@ -212,6 +222,6 @@ export function createMatchLog(file: string): MatchLog {
       last = next.catch(() => {});
       return next;
     },
-    profileOf: (puuid) => (cache ? roleProfile(cache.rows, puuid) : null),
+    profileOf: (puuid) => (known ? roleProfile(known, puuid) : null),
   };
 }

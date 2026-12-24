@@ -65,6 +65,9 @@ export interface RecapPlayer {
   defuses?: number;
 }
 
+/** The modes whose scoreboard uses the Performance Score; elsewhere it isn't read. */
+export const SCORED_QUEUES = ["competitive", "unrated", "swiftplay", "premier"];
+
 export interface PerfParts {
   damage: number | null;
   kills: number | null;
@@ -366,7 +369,7 @@ export function recapFromHenrikMatch(match: unknown): MatchRecap | null {
         deaths: stats ? num(stats.deaths) : null,
         assists: stats ? num(stats.assists) : null,
         acs: stats ? Math.round(num(stats.score) / perRound) : null,
-        ...performanceOf(obj(field(p, "performance"))),
+        ...performanceOf(SCORED_QUEUES.includes(str(obj(meta.queue)?.id) ?? "") ? obj(field(p, "performance")) : null),
         hsPercent: hits > 0 ? Math.round((100 * head) / hits) : null,
         adr: stats ? Math.round(num(damage ? damage.dealt : stats.damage) / perRound) : null,
         bodyPercent: percent(num(stats?.bodyshots), hits),

@@ -66,8 +66,9 @@ export function pickVerdict(recap: MatchRecap, squad: string[], mode: VerdictMod
   if (!teamId) return null;
   const mates = byTeam.get(teamId) ?? [];
   const pool = mates.length >= 2 ? "squad" : "team";
-  const judged = pool === "squad" ? mates : recap.players.filter((p) => p.teamId === teamId);
-  const metric = metricFor(judged);
+  const team = recap.players.filter((p) => p.teamId === teamId);
+  const judged = pool === "squad" ? mates : team;
+  const metric = metricFor(team); // the whole team, as in the fact sheet: one match, one measure
   const ranked = rank(judged, metric);
   if (ranked.length === 0) return null;
   const best = ranked[0] ?? null;
@@ -116,8 +117,8 @@ export const DEFAULT_LINES: VerdictLines = {
     "Main character energy from {name}: {kda}.",
   ],
   blame: [
-    "{name} was the enemy team's sixth player: {kda}.",
-    "{name}: {acs} ACS. The crosshair was decorative.",
+    "{name} finished {kda} and last. Someone had to.",
+    "{name}: {acs} ACS. The scoreboard would like a word.",
     "Last-place check: {name}. Warming up in the range is free, by the way.",
     "{name} went {kda} and still asked for the Op.",
     "Moment of silence for {name}'s {adr} ADR.",
@@ -126,8 +127,8 @@ export const DEFAULT_LINES: VerdictLines = {
     blame: {
       bottom: [
         "Guilty as charged: {name} came last with {acs} ACS, {kda}. No further questions.",
-        "{name} went {kda}. The enemy team thanks them for their generous donations.",
-        "{name}, {acs} ACS. The crosshair was decorative.",
+        "{name} went {kda} and still came last. Take a moment.",
+        "{name}, {acs} ACS. The scoreboard would like a word.",
       ],
       mid: [
         "{name} wasn't the problem. Wasn't the solution either: {acs} ACS, perfectly mid.",
@@ -221,7 +222,15 @@ function languageRule(): string {
   return `in ${l.language}, the casual way ${l.language}-speaking VALORANT players talk${l.slang ? ` (${l.slang})` : ""}; English game words like ACS, top frag or carry are fine`;
 }
 
-function fill(template: string, p: RecapPlayer, name: string): string {
+/**
+ * "{acs} ACS" in a line is why someone is first or last, so it's the number they were ranked by. The
+ * owner's own lines, in any language, get it too.
+ */
+const rated = (template: string, p: RecapPlayer, metric: Metric) =>
+  metric === "perf" ? template.replaceAll("{acs} ACS", `${p.perf ?? "?"} ${METRIC_NAME.perf}`) : template;
+
+function fill(raw: string, p: RecapPlayer, name: string, metric: Metric): string {
+  const template = rated(raw, p, metric);
   const kda = p.kills === null ? "no stats" : `${p.kills}/${p.deaths}/${p.assists}`;
   return template.replace("{name}", name).replace("{acs}", String(p.acs ?? "?")).replace("{kda}", kda).replace("{adr}", String(p.adr ?? "?"));
 }
@@ -232,8 +241,8 @@ export function cannedCaptions(v: Verdict, nameOf: (p: RecapPlayer) => string, v
   for (const c of v.recap.matchId) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   h = (h + variant) >>> 0;
   return {
-    best: v.best ? fill(lines.praise[h % lines.praise.length] as string, v.best, nameOf(v.best)) : undefined,
-    worst: v.worst ? fill(lines.blame[(h >>> 3) % lines.blame.length] as string, v.worst, nameOf(v.worst)) : undefined,
+    best: v.best ? fill(lines.praise[h % lines.praise.length] as string, v.best, nameOf(v.best), v.metric) : undefined,
+    worst: v.worst ? fill(lines.blame[(h >>> 3) % lines.blame.length] as string, v.worst, nameOf(v.worst), v.metric) : undefined,
   };
 }
 
@@ -281,7 +290,8 @@ export function factSheet(recap: MatchRecap, player: RecapPlayer, names: Catalog
   const by = METRIC_NAME[metric];
   const ladder = rank(judged, metric);
   const place = ladder.findIndex((p) => p.puuid === player.puuid) + 1;
-  const lobbyPlace = rank(recap.players).findIndex((p) => p.puuid === player.puuid) + 1;
+  const lobbyMetric = metricFor(recap.players);
+  const lobbyPlace = rank(recap.players, lobbyMetric).findIndex((p) => p.puuid === player.puuid) + 1;
   const standing: Standing = place === 1 ? "top" : place === ladder.length ? "bottom" : "mid";
   const avg = (f: (p: RecapPlayer) => number | null | undefined) => {
     const v = ladder.map(f).filter((x): x is number => typeof x === "number");
@@ -297,7 +307,7 @@ export function factSheet(recap: MatchRecap, player: RecapPlayer, names: Catalog
     roleFact(player, names),
     ...playerExtras(player, names, recap.rounds),
     abilities.length ? "(What an ability does, its seconds and uses are background: don't quote those numbers, only how often it was used.)" : null,
-    `Their place by ${by}: #${place} of ${ladder.length} on their team (${standingText(standing, metric)}), #${lobbyPlace} of ${recap.players.length} in the lobby.`,
+    `Their place by ${by}: #${place} of ${ladder.length} on their team (${standingText(standing, metric)}), #${lobbyPlace} of ${recap.players.length} in the lobby${lobbyMetric === metric ? "" : ` by ${METRIC_NAME[lobbyMetric]}`}.`,
     `Their team, by ${by}: ${ladder.map((p, i) => `#${i + 1} ${agent(p)}${roleOf(p, names) ? ` (${roleOf(p, names)})` : ""}${p.puuid === player.puuid ? " (this player)" : ""}${scored(p)} ${n(p.acs)} ACS ${n(p.kills)}/${n(p.deaths)}/${n(p.assists)}`).join("; ")}.`,
     "(Damage taken is mostly deaths: at most about 150 per death, so compare dealt with taken rather than reading taken alone.)",
     `Team averages: ACS ${n(avg((p) => p.acs))}, damage per round dealt ${n(avg((p) => p.adr))} and taken ${n(avg((p) => p.damageTaken))}, headshots ${n(avg((p) => p.hsPercent), "%")}.`,
@@ -520,7 +530,7 @@ function judgedFill(template: string, j: Judgement, nameOf: (p: RecapPlayer) => 
   const p = j.target;
   const kda = p.kills === null ? "no stats" : `${p.kills}/${p.deaths}/${p.assists}`;
   const other = j.other;
-  return template
+  return rated(template, p, j.metric)
     .replaceAll("{name}", nameOf(p))
     .replaceAll("{acs}", String(p.acs ?? "?"))
     .replaceAll("{kda}", kda)
@@ -583,7 +593,8 @@ export function cannedAppeal(c: AppealCase, nameOf: (p: RecapPlayer) => string, 
   let h = variant;
   for (const ch of c.recap.matchId + c.player.puuid) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const p = c.player;
-  return (pool[(h + variant) % pool.length] as string)
+  const metric = metricFor(c.recap.players.filter((x) => x.teamId === p.teamId));
+  return rated(pool[(h + variant) % pool.length] as string, p, metric)
     .replaceAll("{name}", nameOf(p))
     .replaceAll("{acs}", String(p.acs ?? "?"))
     .replaceAll("{kda}", p.kills === null ? "?" : `${p.kills}/${p.deaths}/${p.assists}`);
