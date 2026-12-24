@@ -225,3 +225,11 @@ test("round stats are left out when a source has no kills", () => {
   expect(p.kast).toBeUndefined();
   expect(p.aces).toBeUndefined();
 });
+
+test("a fall or their own spike is neither a kill, nor a first kill, nor a trade", () => {
+  const p = (puuid: string, teamId: string) => ({ puuid, teamId, kills: 0, deaths: 0, assists: 0 }) as unknown as RP;
+  const players = [p("a", "Blue"), p("b", "Blue"), p("x", "Red")];
+  const kill = (killer: string, victim: string, time: number, round = 0) => ({ round, time, killer, victim, assistants: [] });
+  addRoundStats(players, { rounds: 2, kills: [kill("a", "a", 1), kill("x", "b", 1, 1)], planters: [], defusers: [] });
+  expect(players.map((q) => [q.puuid, q.kast, q.firstKills, q.firstDeaths])).toEqual([["a", 50, 0, 1], ["b", 50, 0, 1], ["x", 100, 1, 0]]);
+});

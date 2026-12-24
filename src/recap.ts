@@ -118,7 +118,7 @@ export function addRoundStats(players: RecapPlayer[], ev: RoundEvents): void {
     if (first) {
       const fk = byId.get(first.killer);
       const fd = byId.get(first.victim);
-      if (fk) fk.firstKills = (fk.firstKills ?? 0) + 1;
+      if (fk && fk.teamId !== fd?.teamId) fk.firstKills = (fk.firstKills ?? 0) + 1;
       if (fd) fd.firstDeaths = (fd.firstDeaths ?? 0) + 1;
     }
     // Multi-kills count different enemies: a revived player killed twice, or a teammate, doesn't add.
@@ -138,8 +138,9 @@ export function addRoundStats(players: RecapPlayer[], ev: RoundEvents): void {
       const death = kills.find((k) => k.victim === id);
       const traded =
         death !== undefined &&
+        teamOf.get(death.killer) !== p.teamId && // a fall or their own spike isn't avenged by itself
         kills.some((k) => k.victim === death.killer && k.time >= death.time && k.time - death.time <= TRADE_WINDOW_MS && teamOf.get(k.killer) === p.teamId);
-      if (kills.some((k) => k.killer === id) || kills.some((k) => k.assistants.includes(id)) || !death || traded) kast.set(id, (kast.get(id) ?? 0) + 1);
+      if (kills.some((k) => k.killer === id && teamOf.get(k.victim) !== p.teamId) || kills.some((k) => k.assistants.includes(id)) || !death || traded) kast.set(id, (kast.get(id) ?? 0) + 1);
     }
     const planter = byId.get(ev.planters[r] ?? "");
     const defuser = byId.get(ev.defusers[r] ?? "");
