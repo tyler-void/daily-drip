@@ -25,7 +25,7 @@ test("a linked member: their account, shop and wishlist; shop, wishlist, preview
   expect(fields).toContain("**Friend#0001** · linked");
   expect(fields).toContain("<#111>");
   expect(fields).toContain("2 of 25");
-  expect(labels(base)).toEqual(["🛒 My shop", "♥ Wishlist", "▶ Preview a skin", "❓ How it works", "📖 Legend", "Recaps: off", "👥 Who gets recaps", "🔄 Link again", "Unlink", "👀 See someone's shop…"]);
+  expect(labels(base)).toEqual(["🛒 My shop", "♥ Wishlist", "▶ Preview a skin", "❓ How it works", "📖 Legend", "Turn recaps on", "Keep me out", "👥 Who gets recaps", "🔄 Link again", "Unlink", "👀 See someone's shop…"]);
 });
 
 test("someone not linked: a Link button and Follow my Riot ID; shop and wishlist disabled", () => {
@@ -234,3 +234,15 @@ test("the skin picker: a gun, then its skins a page at a time, with line and rar
   await x.panel.onInteraction(pick.i);
   expect(x.friendShop.wishlist).toEqual(["Reaver Knife"]);
 }, 60_000);
+
+test("the three states of recaps say what each one means, and each can be changed in one press", () => {
+  const recaps = (v: PanelView) => panelMessage(v).embeds[0]!.fields!.find((f) => /recaps/i.test(f.name))!.value;
+  const linked = (enabled: boolean): PanelView => ({ ...base, recap: { tier: "linked", enabled, trigger: "presence", riotName: null } });
+  expect(recaps(base)).toContain("Only in friends' matches");
+  expect(recaps(base)).toContain("without a ping");
+  expect(labels(base)).toContain("Keep me out");
+  expect(recaps(linked(false))).toContain("aren't shown in friends' recaps either");
+  expect(labels(linked(false))).toContain("Recaps: off");
+  expect(recaps(linked(true))).not.toContain("friends");
+  for (const v of [base, linked(true), linked(false), { ...base, account: { kind: "member", riotName: "Friend#0001", dead: true } } as PanelView]) for (const r of panelMessage(v).components) expect(r.components.length).toBeLessThanOrEqual(5);
+});

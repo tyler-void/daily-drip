@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
 import type { Henrik } from "../src/henrik.ts";
-import { createMatchCache, findMatch, nthMatch, parseMatchPick, type Person, playerChoices, recentMatches, resolvePlayer } from "../src/recapLookup.ts";
+import { matchToJudge, createMatchCache, findMatch, nthMatch, parseMatchPick, type Person, playerChoices, recentMatches, resolvePlayer } from "../src/recapLookup.ts";
 import type { MatchRecap } from "../src/recap.ts";
 import type { PdApi } from "../src/recapPoll.ts";
 import { LoginDeadError } from "../src/riot/login.ts";
 
 const people: Person[] = [
   { discordUserId: "1", discordUsername: "tyler", riotName: "john whiff#1TAP", puuid: "p1", linked: true, region: null },
-  { discordUserId: "2", discordUsername: ".k.huy", riotName: "NIRAN#4811", puuid: "p2", linked: true, region: null },
+  { discordUserId: "2", discordUsername: ".a.pal", riotName: "PALLY#0002", puuid: "p2", linked: true, region: null },
   { discordUserId: "3", discordUsername: "friendo", riotName: "Friend#0003", puuid: "p3", linked: false, region: "ap" },
 ];
 const henrik: Henrik = {
@@ -20,11 +20,11 @@ const henrik: Henrik = {
 
 test("autocomplete: people the bot knows by Discord or Riot name, labelled with both; a typed Riot ID to look up", () => {
   expect(playerChoices(people, "")).toEqual([
-    { name: ".k.huy (NIRAN#4811)", value: "user:2" },
+    { name: ".a.pal (PALLY#0002)", value: "user:2" },
     { name: "friendo (Friend#0003)", value: "user:3" },
     { name: "tyler (john whiff#1TAP)", value: "user:1" },
   ]);
-  expect(playerChoices(people, "niran")).toEqual([{ name: ".k.huy (NIRAN#4811)", value: "user:2" }]);
+  expect(playerChoices(people, "pally")).toEqual([{ name: ".a.pal (PALLY#0002)", value: "user:2" }]);
   expect(playerChoices(people, "Other#1234")).toEqual([{ name: "Look up Other#1234", value: "riot:Other#1234" }]);
   // A Riot ID the bot already knows isn't offered as a lookup.
   expect(playerChoices(people, "Friend#0003").map((c) => c.value)).toEqual(["user:3"]);
@@ -33,10 +33,10 @@ test("autocomplete: people the bot knows by Discord or Riot name, labelled with 
 test("resolvePlayer: empty is the caller; autocomplete values; Riot IDs, known or looked up; Discord usernames", async () => {
   expect(await resolvePlayer("", "2", people, henrik)).toMatchObject({ ok: true, value: { kind: "person", person: { discordUserId: "2" } } });
   expect(await resolvePlayer("user:3", "1", people, henrik)).toMatchObject({ ok: true, value: { person: { riotName: "Friend#0003" } } });
-  expect(await resolvePlayer("niran#4811", "1", people, henrik)).toMatchObject({ ok: true, value: { person: { discordUserId: "2" } } });
+  expect(await resolvePlayer("pally#0002", "1", people, henrik)).toMatchObject({ ok: true, value: { person: { discordUserId: "2" } } });
   expect(await resolvePlayer("riot:Other#1234", "1", people, henrik)).toMatchObject({ ok: true, value: { kind: "riot", account: { puuid: "p9", region: "eu" } } });
   expect(await resolvePlayer("@friendo", "1", people, henrik)).toMatchObject({ ok: true, value: { person: { discordUserId: "3" } } });
-  expect(await resolvePlayer("huy", "1", people, henrik)).toMatchObject({ ok: true, value: { person: { discordUserId: "2" } } });
+  expect(await resolvePlayer("pal", "1", people, henrik)).toMatchObject({ ok: true, value: { person: { discordUserId: "2" } } });
 });
 
 test("resolvePlayer refuses what it can't place", async () => {
@@ -96,4 +96,14 @@ test("recent matches: a linked person's list comes from their session, with deta
   };
   const list = await recentMatches({ kind: "person", person: people[0]! }, 10, { pd, henrik: null, cache });
   expect(list.map((m) => [m.matchId, m.recap === known])).toEqual([["m-1", true], ["m-2", false]]);
+});
+
+test("a match about to be judged gets its scores, and keeps them for the next click", async () => {
+  const bare = { matchId: "aaaaaaaa-0000-0000-0000-000000000000", completed: true, players: [{ puuid: "x", perf: null }] } as never;
+  const scored = { matchId: "aaaaaaaa-0000-0000-0000-000000000000", completed: true, players: [{ puuid: "x", perf: 200 }] } as never;
+  const cache = createMatchCache();
+  cache.set(bare);
+  const deps = { pd: null, henrik: null, cache, topUp: async () => scored };
+  expect(await matchToJudge("aaaaaaaa-0000-0000-0000-000000000000", [], deps)).toBe(scored);
+  expect(cache.get("aaaaaaaa-0000-0000-0000-000000000000")).toBe(scored);
 });

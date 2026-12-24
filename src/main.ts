@@ -16,7 +16,10 @@ import { loadConfig } from "./config.ts";
 import { createHttp, serveHttp } from "./http.ts";
 import { createWeb, webKey, webSkins } from "./web.ts";
 import { createPalettes } from "./palette.ts";
+import { kitProblems, KIT_PATCH } from "./kits.ts";
 import { createMatchLog } from "./matchLog.ts";
+import { withPerformance } from "./performance.ts";
+import { setRoleProfiles } from "./roles.ts";
 import { createLock } from "./lock.ts";
 import { Events } from "discord.js";
 import { addSecret, log } from "./log.ts";
@@ -34,15 +37,15 @@ import type { RecapInput } from "./notify/recapMessage.ts";
 import { createRecapCommands, listenForRecapCommands, type RecapActions, recapCommand } from "./recapCommands.ts";
 import { createMatchPicker } from "./matchPicker.ts";
 import { createMatchCache, type Person } from "./recapLookup.ts";
-import type { RecapPlayer } from "./recap.ts";
+import type { MatchRecap, RecapPlayer } from "./recap.ts";
 import { type AppealCase, appealLine, cannedAppeal, type Captions, cannedCaptions, cannedJudgement, captions, type Judgement, judgementLine, pickVerdict, setVerdictLines, type Verdict } from "./verdict.ts";
-import { blameCommand, judgementMessage, listenForVerdictCommands, postable, praiseCommand, verdictMessage } from "./verdictCommands.ts";
+import { onlyPing, blameCommand, judgementMessage, listenForVerdictCommands, postable, praiseCommand, verdictMessage } from "./verdictCommands.ts";
 import { createRecapPoller, type PdApi } from "./recapPoll.ts";
 import { createRecapScheduler, isPlayingValorant } from "./recapScheduler.ts";
 import { authenticate } from "./riot/auth.ts";
 import { buildSignInUrl, LoginDeadError } from "./riot/login.ts";
 import { fetchHistory, fetchMatchDetails, fetchRrUpdates } from "./riot/matches.ts";
-import { active, ensureOwnerEntry, onUnlink, type RosterEntry, type Standing } from "./roster.ts";
+import { active, ensureOwnerEntry, logged, onRelink, onUnlink, type RosterEntry, type Standing } from "./roster.ts";
 import { createScheduler } from "./scheduler.ts";
 import { importKey } from "./secretbox.ts";
 import { createSessionCache } from "./sessions.ts";
@@ -69,8 +72,19 @@ const warmCardArt = () =>
     .then(({ have, of }) => log.info("card art ready", { have, of }))
     .catch((err: unknown) => log.warn("could not download the card art", { error: err }));
 warmCardArt();
+// The ability kits are a file: after a patch, an agent or ability it doesn't know is named once, and
+// falls back to its name alone in the prompts (src/kits.ts).
+let kitWarning = "";
+const checkKits = () => {
+  const problems = catalog?.names ? kitProblems(catalog.names) : [];
+  const text = problems.join("; ");
+  if (text && text !== kitWarning) log.warn("the ability kits need an update (src/agent-kits.json)", { kitsFrom: KIT_PATCH, problems: problems.slice(0, 10) });
+  kitWarning = text;
+};
+checkKits();
 const reloadSkinList = async () => {
   catalog = await loadCatalog();
+  checkKits();
   skinList = storeSkins(catalog);
   warmCardArt();
 };
@@ -189,6 +203,10 @@ const memberCommands: MemberCommands | undefined = memberDeps
         withLock(async () => {
           const linked = await completeLink(state.accounts, { discordUserId: user.id, discordUsername: user.username }, pasted, memberDeps);
           if (linked.ok) log.info("a member linked their Riot account", { member: linked.value.discordUsername });
+          if (linked.ok && onRelink(state.recap.roster, user.id, linked.value.puuid, linked.value.riotName)) {
+            sessions.drop(user.id); // signed in to the account they had before
+            await saveState(state);
+          }
           return linked.ok ? { ok: true, value: { riotName: linked.value.riotName } } : linked;
         }),
       unlink: (userId) =>
@@ -315,6 +333,9 @@ const recapScheduler = recapOn ? startRecaps() : null;
 
 // Every tracked player's matches, for the web page's stats (src/matchLog.ts).
 const matchLog = createMatchLog("data/matches.jsonl");
+// The coach and the verdict lines know each player's usual role from it.
+setRoleProfiles((puuid) => matchLog.profileOf(puuid));
+void matchLog.rows().catch((err: unknown) => log.warn("the match log can't be read", { error: err }));
 // Each skin picture's own colours for the web page's cards, worked out once in the background.
 const palettes = createPalettes("data/palettes.json");
 
@@ -461,10 +482,15 @@ function startRecaps() {
       log.warn("verdict card failed; posting the text", { error: err });
       return null;
     });
-    return verdictMessage(v, lines, png, discordIds, nameOf);
+    return verdictMessage(v, lines, png, discordIds, nameOf, names);
   };
 
+  // Matches read through Riot lack the Performance Score: it's added from HenrikDev before they're judged.
+  const topUp = (recap: MatchRecap) => withPerformance(recap, henrik, config.RIOT_SHARD ?? "ap");
+
   const poller = createRecapPoller({
+    topUp,
+    linked: () => people().filter((p) => p.linked),
     recap: state.recap,
     save: () => saveState(state),
     queues: config.RECAP_QUEUES.split(","),
@@ -475,11 +501,12 @@ function startRecaps() {
     edit: poster.edit,
     card,
     tips,
-    remember: (recap) => {
+    remember: (recap, rr) => {
       lookup.cache.set(recap);
       // The stats page's history: tracked players only, never the rest of the lobby.
-      const tracked = new Set(Object.values(state.recap.roster).map((e) => e.puuid));
-      void matchLog.add(recap, tracked, catalog?.names ?? null).catch((err: unknown) => log.warn("match log write failed", { error: err }));
+      const discordIds = logged(state.recap.roster);
+      const rrAfter = Object.fromEntries(Object.entries(rr).flatMap(([puuid, r]) => (typeof r === "object" ? [[puuid, r.after]] : [])));
+      void matchLog.add(recap, new Set(Object.keys(discordIds)), catalog?.names ?? null, { discordIds, rrAfter }).catch((err: unknown) => log.warn("match log write failed", { error: err }));
     },
     // After a match with two or more tracked teammates: MVP and bottom frag, as a reply to the recap.
     verdict:
@@ -487,7 +514,9 @@ function startRecaps() {
         ? async (recap, tracked, recapMessageId) => {
             const v = pickVerdict(recap, tracked, "both");
             if (v?.pool !== "squad") return;
-            await poster.post({ ...(await postable({ kind: "verdict", v, header: "The squad's verdict" }, { build: buildVerdict, buildJudgement })), replyTo: recapMessageId });
+            const post = await postable({ kind: "verdict", v, header: "The squad's verdict" }, { build: buildVerdict, buildJudgement });
+            // Friends without recaps on are named, not pinged: only the roster agreed to automatic pings.
+            await poster.post({ ...post, allowedMentions: onlyPing(post.allowedMentions, active(state.recap.roster).map((e) => e.discordUserId)), replyTo: recapMessageId });
             log.info("verdict posted", { match: recap.matchId.slice(0, 8), squad: v.ranked.length });
           }
         : undefined,
@@ -513,7 +542,7 @@ function startRecaps() {
   };
 
   // Match details are shared by /recap show, /praise, /blame and the match picker: a finished match never changes.
-  const lookup = { pd, henrik, cache: createMatchCache() };
+  const lookup = { pd, henrik, cache: createMatchCache(), topUp };
   const matchPicker = createMatchPicker({ people, lookup, names: () => catalog?.names ?? null });
   recapActions = createRecapCommands({
       ownerId: config.DISCORD_OWNER_ID,

@@ -24,14 +24,15 @@ import {
 import type { CatalogNames } from "./catalog.ts";
 import { coachText, LEGEND_BUTTON, RECAP_BUTTON, type RecapInput } from "./notify/recapMessage.ts";
 import { track } from "./inflight.ts";
+import { missingJob } from "./kits.ts";
 import { log, redact } from "./log.ts";
 import type { DiscordMessage } from "./notify/discord.ts";
 import type { RecapPlayer } from "./recap.ts";
 import type { MatchPicker } from "./matchPicker.ts";
 import { showChoices } from "./recapCommands.ts";
 import { S } from "./strings.ts";
-import { findMatch, type LookupDeps, MAX_MATCH_NUMBER, type MatchPick, matchById, parseMatchPick, type Person, recentMatches, resolvePlayer, type Target } from "./recapLookup.ts";
-import { type AppealCase, type Captions, type Judgement, judge, pickVerdict, type Verdict, type VerdictMode } from "./verdict.ts";
+import { findMatch, type LookupDeps, MAX_MATCH_NUMBER, type MatchPick, matchToJudge, parseMatchPick, type Person, recentMatches, resolvePlayer, type Target } from "./recapLookup.ts";
+import { type AppealCase, type Captions, type Judgement, judge, pickVerdict, PLACE_NAME, type Verdict, type VerdictMode } from "./verdict.ts";
 
 const playerOption = (o: SlashCommandStringOption) =>
   o.setName("player").setDescription("Who to judge: someone on the bot, a Discord username or a Riot ID; empty = the whole squad").setAutocomplete(true).setMaxLength(100);
@@ -42,15 +43,22 @@ export const blameCommand = new SlashCommandBuilder().setName("blame").setDescri
 
 export const VERDICT_FILE = "verdict.png";
 
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** A job nobody on the team could do, in the bot's words. */
+const GAP_TEXT = { block: "gapBlock", find: "gapFind", open: "gapOpen", stop: "gapStop", alone: "gapAlone", alive: "gapAlive" } as const;
+
 /**
  * The verdict post: who's MVP and bottom frag with their line, pinging them when the bot knows
  * their Discord account, and the card as the image.
  */
-export function verdictMessage(v: Verdict, captions: Captions, png: Uint8Array | null, discordIds: Record<string, string>, nameOf: (p: RecapPlayer) => string): DiscordMessage {
+export function verdictMessage(v: Verdict, captions: Captions, png: Uint8Array | null, discordIds: Record<string, string>, nameOf: (p: RecapPlayer) => string, names: CatalogNames | null = null): DiscordMessage {
+  const gap = missingJob(v.recap.players.filter((p) => p.teamId === v.teamId).map((p) => names?.agents[p.agentId]));
   const who = (p: RecapPlayer) => (discordIds[p.puuid] ? `<@${discordIds[p.puuid]}> (**${escapeMarkdown(nameOf(p))}**)` : `**${escapeMarkdown(nameOf(p))}**`);
   const lines = [
     v.best ? `👑 **MVP** · ${who(v.best)}${captions.best ? `\n> ${escapeMarkdown(captions.best)}` : ""}` : null,
-    v.worst ? `💀 **Bottom frag** · ${who(v.worst)}${captions.worst ? `\n> ${escapeMarkdown(captions.worst)}` : ""}` : null,
+    v.worst ? `💀 **${capital(PLACE_NAME[v.metric].bottom)}** · ${who(v.worst)}${captions.worst ? `\n> ${escapeMarkdown(captions.worst)}` : ""}` : null,
+    gap ? `-# ${S()[GAP_TEXT[gap]]}` : null,
   ].filter(Boolean);
   const pinged = [...new Set([v.best, v.worst].flatMap((p) => (p && discordIds[p.puuid] ? [discordIds[p.puuid] as string] : [])))];
   return {
@@ -59,6 +67,11 @@ export function verdictMessage(v: Verdict, captions: Captions, png: Uint8Array |
     allowedMentions: { users: pinged },
     ...(png ? { files: [{ attachment: Buffer.from(png), name: VERDICT_FILE }] } : {}),
   };
+}
+
+/** The same mentions, pinging only these users; the others are still named. */
+export function onlyPing(mentions: DiscordMessage["allowedMentions"], userIds: string[]): DiscordMessage["allowedMentions"] {
+  return { ...mentions, users: (mentions.users ?? []).filter((id) => userIds.includes(id)) };
 }
 
 export interface VerdictCommandDeps {
@@ -162,7 +175,7 @@ async function onRecapButton(b: ButtonInteraction, deps: VerdictCommandDeps): Pr
   const people = deps.people();
   if (action === "coach") {
     await b.deferReply({ flags: MessageFlags.Ephemeral });
-    const recap = await matchById(matchId, people, deps.lookup);
+    const recap = await matchToJudge(matchId, people, deps.lookup);
     if (!recap || !deps.tips) return void (await b.editReply({ content: recap ? "The coach isn't set up on this bot." : "Couldn't load that match." }));
     const me = people.find((p) => p.discordUserId === b.user.id);
     const mine = me && recap.players.some((p) => p.puuid === me.puuid) ? [me.puuid] : null;
@@ -174,7 +187,7 @@ async function onRecapButton(b: ButtonInteraction, deps: VerdictCommandDeps): Pr
   }
   const mode = action === "praise" ? "praise" : "blame";
   await b.deferReply({ flags: MessageFlags.Ephemeral });
-  const recap = await matchById(matchId, people, deps.lookup);
+  const recap = await matchToJudge(matchId, people, deps.lookup);
   if (!recap) return void (await b.editReply({ content: "Couldn't load that match." }));
   const names = deps.names();
   const known = (p: { puuid: string }) => people.some((x) => x.puuid === p.puuid);
@@ -199,7 +212,7 @@ async function onWhoMenu(m: StringSelectMenuInteraction, deps: VerdictCommandDep
   const choice = m.values[0] ?? "squad";
   await m.deferReply();
   const people = deps.people();
-  const recap = await matchById(matchId, people, deps.lookup);
+  const recap = await matchToJudge(matchId, people, deps.lookup);
   if (!recap) return void (await m.editReply({ content: "Couldn't load that match." }));
   const header = `Match ${matchId.slice(0, 8)} · ${mode === "praise" ? "praise" : "blame"} from <@${m.user.id}>`;
   if (choice === "squad") {
@@ -301,7 +314,6 @@ async function judgePlayer(i: ChatInputCommandInteraction, mode: "praise" | "bla
   await i.editReply(await postable({ kind: "judgement", j, header: which }, deps));
 }
 
-const STANDING_WORDS = { top: "top frag", mid: "mid", bottom: "bottom frag" } as const;
 export const JUDGEMENT_FILE = "judgement.png";
 
 /** The judgement post: the verdict in a line, pinging the judged player when the bot knows them, and the card. */
@@ -309,7 +321,7 @@ export function judgementMessage(j: Judgement, line: string, png: Uint8Array | n
   const id = discordIds[j.target.puuid];
   const who = id ? `<@${id}> (**${escapeMarkdown(nameOf(j.target))}**)` : `**${escapeMarkdown(nameOf(j.target))}**`;
   const icon = { top: "👑", mid: "😐", bottom: "💀" }[j.standing];
-  const head = `${icon} **${j.mode === "blame" ? "Blame" : "Praise"}** · ${who} · ${STANDING_WORDS[j.standing]} (#${j.place} of ${j.ranked.length})`;
+  const head = `${icon} **${j.mode === "blame" ? "Blame" : "Praise"}** · ${who} · ${PLACE_NAME[j.metric][j.standing]} (#${j.place} of ${j.ranked.length})`;
   return {
     content: `${head}\n> ${escapeMarkdown(line)}`,
     embeds: png ? [{ color: j.standing === "top" ? 0xfab387 : j.standing === "bottom" ? 0xf38ba8 : 0xcba6f7, image: { url: `attachment://${JUDGEMENT_FILE}` } }] : [],

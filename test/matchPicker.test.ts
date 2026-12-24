@@ -63,7 +63,7 @@ test("a slow list says it's loading instead of missing Discord's 3 seconds; an u
 
 test("a player whose own sign-in died still gets full labels: details are read through someone else's session", async () => {
   const cache = createMatchCache();
-  const friend: Person = { discordUserId: "2", discordUsername: "niran", riotName: "NIRAN#4811", puuid: "p2", linked: true, region: null };
+  const friend: Person = { discordUserId: "2", discordUsername: "pally", riotName: "PALLY#0002", puuid: "p2", linked: true, region: null };
   const sessionsTried: string[] = [];
   const pd: PdApi = {
     session: async (e) => {

@@ -67,7 +67,7 @@ const web = createWeb({
     act: async (_user, action) => {
       if (action === "leave") recap = null;
       else if (action === "on") recap = { ...(recap ?? { trigger: "presence", tier: "linked" }), enabled: true };
-      else if (action === "off" && recap) recap.enabled = false;
+      else if (action === "off") recap = { ...(recap ?? { trigger: "presence", tier: "linked" }), enabled: false };
       else if (recap) recap.trigger = action;
       return "Done (preview)";
     },

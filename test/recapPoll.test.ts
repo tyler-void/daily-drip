@@ -246,3 +246,61 @@ test("a failing verdict doesn't undo the recap", async () => {
   await x.poller.poll(x.recap.roster[OWNER]!, { sweep: false });
   expect(x.recap.postedMatches[0]?.matchId).toBe("m-1");
 });
+
+test("a match read through Riot is topped up before it's posted, judged and logged; late RR reaches the log", async () => {
+  const m = match("m-1");
+  const rr: Record<string, RrUpdate[]> = {};
+  const logged: [number | null | undefined, unknown][] = [];
+  const judged: (number | null | undefined)[] = [];
+  const x = setup(rosterWithOwnerAndMember(), fakePd({ matches: [m], rr }), null, {
+    topUp: async (r) => ({ ...r, players: r.players.map((p) => ({ ...p, perf: 250 })) }),
+    remember: (r, now) => void logged.push([r.players[0]!.perf, now["p-owner"]]),
+    verdict: async (r) => void judged.push(r.players[0]!.perf),
+  });
+  await x.poller.poll(x.recap.roster[OWNER]!, { sweep: false });
+  expect(judged).toEqual([250]);
+  expect(logged).toEqual([[250, "pending"]]);
+  rr["p-owner"] = [rrUpdate("m-1", 21)];
+  x.advance(5 * MIN);
+  await x.poller.poll(x.recap.roster[OWNER]!, { sweep: false });
+  expect(logged.at(-1)).toEqual([250, rrUpdate("m-1", 21)]);
+});
+
+test("linked friends on a roster member's team are shown, coached and judged with them, and never pinged", async () => {
+  const m = { ...match("m-1"), players: [player("p-owner"), { ...player("p-friend1"), riotName: null }, player("p-off"), player("p-off2"), player("p-rando"), player("p-enemy", "Red")] };
+  const pd = fakePd({ matches: [m], rr: {} });
+  const roster: Roster = {};
+  turnOn(roster, OWNER, { kind: "owner", puuid: "p-owner" }, "Owner#1", new Date(T0 - 60 * MIN));
+  turnOn(roster, MEMBER, { kind: "member", puuid: "p-off" }, "Off#1", new Date(T0 - 60 * MIN));
+  roster[MEMBER]!.enabled = false; // switched recaps off, then linked another account (p-off2): out of this too
+  const pending: string[][] = [];
+  const coached: string[][] = [];
+  const judged: string[][] = [];
+  const x = setup(roster, pd, null, {
+    linked: () => [["p-owner", OWNER], ["p-friend1", "4"], ["p-off2", MEMBER], ["p-enemy", "5"], ["p-elsewhere", "6"]].map(([puuid, discordUserId]) => ({ puuid: puuid!, discordUserId: discordUserId!, riotName: `${puuid}#1` })),
+    tips: async (input) => (coached.push(input.tracked), { "p-friend1": "Trade more." }),
+    verdict: async (_recap, tracked) => void judged.push(tracked),
+    remember: (_recap, rr) => void pending.push(Object.keys(rr)),
+  });
+  await x.poller.poll(x.recap.roster[OWNER]!, { sweep: false });
+  const post = x.posts[0]!;
+  expect(coached[0]).toEqual(["p-owner", "p-friend1"]);
+  expect(judged).toEqual([["p-owner", "p-friend1"]]);
+  expect(pending[0]).toEqual(["p-owner"]); // RR is only read for the roster
+  expect(post.embeds[0]!.description).toContain("**p-friend1**");
+  expect(post.embeds[0]!.description).toContain("Trade more.");
+  expect(post.content).toBe(`<@${OWNER}>`);
+  expect(post.allowedMentions).toEqual({ users: [OWNER] });
+  expect(x.recap.postedMatches[0]).toMatchObject({ tracked: ["p-owner"], friends: ["p-friend1"], rrPending: ["p-owner"] });
+  // The edit when RR arrives (or never does) keeps them.
+  x.advance(20 * MIN);
+  await x.poller.poll(x.recap.roster[OWNER]!, { sweep: false });
+  expect(x.edits.at(-1)!.message.embeds[0]!.description).toContain("**p-friend1**");
+  expect(x.edits.at(-1)!.message.allowedMentions).toEqual({ users: [OWNER] });
+});
+
+test("without friends in the match, a recap is as before", async () => {
+  const x = setup(rosterWithOwnerAndMember(), fakePd({ matches: [match("m-1")] }), null, { linked: () => [{ puuid: "p-owner", discordUserId: OWNER, riotName: null }, { puuid: "p-friend", discordUserId: FRIEND, riotName: null }] });
+  await x.poller.poll(x.recap.roster[OWNER]!, { sweep: false }); // p-friend is linked, but on the other team
+  expect(x.recap.postedMatches[0]).not.toHaveProperty("friends");
+});

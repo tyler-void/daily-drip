@@ -69,6 +69,8 @@ test("the spec's formulas: ACS = score/rounds, HS% over every damage entry, ADR 
     deaths: 1,
     assists: 1,
     acs: 270,
+    perf: null,
+    perfParts: null,
     hsPercent: 33,
     adr: 162,
     bodyPercent: 50,

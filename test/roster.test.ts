@@ -4,7 +4,9 @@ import {
   ensureOwnerEntry,
   join,
   leave,
+  logged,
   MAX_FOLLOWED,
+  onRelink,
   onUnlink,
   refreshRiotName,
   remove,
@@ -119,4 +121,58 @@ test("a rename seen in a match updates the shown Riot ID", () => {
   expect(roster[FRIEND]?.riotName).toBe("NewName#0003");
   expect(refreshRiotName(roster, "p-friend", "NewName#0003")).toBe(false);
   expect(refreshRiotName(roster, "p-unknown", "X#1")).toBe(false);
+});
+
+const LINKED = { kind: "member", puuid: "p-linked" } as const;
+
+test("a linked person who never chose can opt out in one step, and so can the owner for them", () => {
+  const roster: Roster = {};
+  expect(turnOff(roster, "7").ok).toBe(false); // not linked: nothing to keep out of
+  expect(turnOff(roster, "7", { kind: "member", puuid: null }).ok).toBe(false);
+  expect(turnOff(roster, "7", LINKED, "Pal#1")).toMatchObject({ ok: true, value: { tier: "linked", enabled: false, puuid: "p-linked" } });
+  expect(active(roster)).toEqual([]);
+  expect(turnOn(roster, "7", LINKED, "Pal#1").ok).toBe(true);
+  expect(active(roster)).toHaveLength(1);
+  const other: Roster = {};
+  expect(remove(other, "7", LINKED, "Pal#1")).toMatchObject({ ok: true, value: { deleted: false } });
+  expect(other["7"]!.enabled).toBe(false);
+  expect(remove({}, "7").ok).toBe(false);
+});
+
+test("someone who followed a Riot ID and linked it later stays out after they stop following, or are removed", () => {
+  for (const end of [(r: Roster) => leave(r, "7", LINKED), (r: Roster) => remove(r, "7", LINKED)]) {
+    const roster: Roster = {};
+    join(roster, "7", { kind: "none" }, { puuid: "p-linked", riotName: "Pal#1", region: "ap" });
+    expect(end(roster).ok).toBe(true);
+    expect(roster["7"]).toMatchObject({ tier: "linked", enabled: false, riotName: "Pal#1" });
+  }
+});
+
+test("only people with recaps on are logged: asking to be left out never puts anyone on the stats page", () => {
+  const roster: Roster = {};
+  turnOn(roster, MEMBER, member, "Member#1", T0);
+  turnOff(roster, "7", LINKED, "Pal#1");
+  expect(logged(roster)).toEqual({ "p-member": MEMBER });
+  turnOff(roster, MEMBER);
+  expect(logged(roster)).toEqual({});
+});
+
+test("linking another Riot account moves the entry along, on or off, and frees the old account", () => {
+  const roster: Roster = {};
+  turnOff(roster, "7", LINKED, "Pal#1", T0);
+  expect(onRelink(roster, "7", "p-new", "Pal#2")).toBe(true);
+  expect(roster["7"]).toMatchObject({ enabled: false, puuid: "p-new", riotName: "Pal#2" });
+  expect(turnOn(roster, "8", { kind: "member", puuid: "p-linked" }, "Other#1").ok).toBe(true); // the old account, now someone else's
+  expect(onRelink(roster, "7", "p-new", "Pal#2")).toBe(false);
+  expect(onRelink(roster, "9", "p-x", null)).toBe(false);
+});
+
+test("turning recaps on after being off starts from now, not from before", () => {
+  const roster: Roster = {};
+  turnOff(roster, "7", LINKED, "Pal#1", T0);
+  const later = new Date(T0.getTime() + 20 * 3_600_000);
+  turnOn(roster, "7", LINKED, "Pal#1", later);
+  expect(roster["7"]!.addedAt).toBe(later.toISOString());
+  turnOn(roster, "7", LINKED, "Pal#1", new Date(later.getTime() + 1)); // already on: unchanged
+  expect(roster["7"]!.addedAt).toBe(later.toISOString());
 });

@@ -12,7 +12,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Catalog } from "./catalog.ts";
 import type { UserShop } from "./commands.ts";
-import type { MatchRow } from "./matchLog.ts";
+import { type MatchRow, publicRow } from "./matchLog.ts";
 import type { ShopSnapshot } from "./shop.ts";
 import { agentBoard } from "./agents.ts";
 import type { Flick } from "./flick.ts";
@@ -94,7 +94,7 @@ const PAGE_STRINGS = [
   "actResetting", "statsColN", "statsColWin", "statsColAcs", "chartNow", "chartRun", "chartViewNow", "chartViewRun", "chartWin", "chartLoss", "chartDraw", "chartRail", "chartLabel", "chartKeys", "flickPlay", "flickWait", "flickEarly", "flickRound", "flickResult", "flickBest", "flickCrew",
   "stagePlay", "stageSize", "stageSound", "stageMute",
   "stageAdd", "stageOn", "stageInShops", "stageYou", "stageOwned", "stageLevels", "stageLevel", "stageBase", "stageNoVideo", "stageClose", "pagePrev", "pageNext",
-  "navWishlist", "navCollection", "navShops", "navStats", "navAgents", "navSettings", "agTitle", "agTop", "agOwned", "agOwnedGuess", "agGames", "agAct", "agLifetime", "agMasteryTitle", "agWin", "agKd", "agAcs", "agHs", "agAdr", "agKills", "agAssists", "agWins", "agBestMap", "agForm", "agNoGames", "agFlex", "agDrag", "colTitle", "colOwned", "colNone", "colOwnedMark", "shopsTitle", "shopsNone", "shopsYou", "nightTitle", "nightLeft", "statsTitle", "statsNone", "statsEveryone", "statsMatches", "statsWin", "statsAcs", "statsKd", "statsHs", "statsAcsChart", "statsAgents", "statsMaps", "setTitle", "setRecaps", "setRecapsHint", "setOn", "setOff", "setTrigger", "setPresence", "setPoll", "setLeave", "setNotOnRoster", "setJoin", "setDead", "setLinked",
+  "navWishlist", "navCollection", "navShops", "navStats", "navAgents", "navSettings", "agTitle", "agTop", "agOwned", "agOwnedGuess", "agGames", "agAct", "agLifetime", "agMasteryTitle", "agWin", "agKd", "agAcs", "agHs", "agAdr", "agKills", "agAssists", "agWins", "agBestMap", "agForm", "agNoGames", "agFlex", "agDrag", "colTitle", "colOwned", "colNone", "colOwnedMark", "shopsTitle", "shopsNone", "shopsYou", "nightTitle", "nightLeft", "statsTitle", "statsNone", "statsEveryone", "statsMatches", "statsWin", "statsAcs", "statsKd", "statsHs", "statsAcsChart", "statsAgents", "statsMaps", "setTitle", "setRecaps", "setRecapsHint", "setOn", "setOff", "setTrigger", "setPresence", "setPoll", "setLeave", "setNotOnRoster", "setKeepOut", "setOffHint", "setJoin", "setDead", "setLinked",
 ] as const satisfies readonly (keyof Strings)[];
 
 /** No scripts or connections but our own; pictures from valorant-api; never framed. */
@@ -275,7 +275,7 @@ export function createWeb(deps: WebDeps): Web {
         if (path === "/api/shops" && req.method === "GET") {
           return json(deps.shops().map((s) => ({ name: s.name?.split("#")[0] ?? null, self: s.userId === userId, expiresAt: s.snapshot.expiresAt, offers: s.snapshot.offers.map(slim) })));
         }
-        if (path === "/api/stats" && req.method === "GET") return json(await deps.matches());
+        if (path === "/api/stats" && req.method === "GET") return json((await deps.matches()).map(publicRow));
         if (path === "/api/agents" && req.method === "GET") {
           let snap = deps.snapshotOf(shop);
           // A snapshot without the owned-agents list or the mastery levels (fetched by an older bot, or Riot
