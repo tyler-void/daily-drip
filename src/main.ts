@@ -37,6 +37,7 @@ import { S, setStrings } from "./strings.ts";
 import { createGemini, DEFAULT_GEMINI_MODELS } from "./gemini.ts";
 import { loadArt, renderJudgementCard, renderRecapCard, renderVerdictCard, setLegendText, warmArt } from "./notify/recapCard.ts";
 import type { RecapInput } from "./notify/recapMessage.ts";
+import { createReplayCommands, listenForReplays } from "./replayCommands.ts";
 import { createRecapCommands, listenForRecapCommands, type RecapActions, recapCommand } from "./recapCommands.ts";
 import { createMatchPicker } from "./matchPicker.ts";
 import { createMatchCache, type Person } from "./recapLookup.ts";
@@ -576,6 +577,7 @@ function startRecaps() {
     });
   listenForRecapCommands(client, recapActions);
 
+  listenForReplays(client, createReplayCommands({ roster: () => state.recap.roster, events: eventStore, names: () => catalog?.names ?? null, userName: (id) => client.users.cache.get(id)?.username ?? null }));
   listenForDeathCommands(client, createDeathCommands({ roster: () => state.recap.roster, events: eventStore, names: () => catalog?.names ?? null, userName: (id) => client.users.cache.get(id)?.username ?? null }));
 
   // Matches logged before rounds were kept, one a minute: at most 3 of HenrikDev's 20 units, so recaps never wait for it.

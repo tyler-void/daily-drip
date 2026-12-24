@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDeathCommands } from "../src/deathCommands.ts";
 import { createEventFill } from "../src/eventFill.ts";
-import { bullets, createEventStore, type Death, type EventStore, eventsOf, type MatchEvents, matchEvents, type PlayerEvents, type Point, repeatedSpot, type RoundLog, sillyReasons } from "../src/events.ts";
+import { bullets, createEventStore, type Death, type EventStore, eventsOf, type MatchEvents, matchEvents, placeNear, type PlayerEvents, type Point, repeatedSpot, type RoundLog, sillyReasons } from "../src/events.ts";
 import { onMinimap, panelSvg } from "../src/notify/deathMap.ts";
 import { playerLines, roundText } from "../src/notify/roundText.ts";
 import { recapFromHenrikMatch } from "../src/recap.ts";
@@ -145,7 +145,7 @@ test("the map: axes swapped as the game has them, a dot per death, another shape
 let dir: string;
 beforeEach(async () => void (dir = await mkdtemp(join(tmpdir(), "drip-events-"))));
 afterEach(() => rm(dir, { recursive: true, force: true }));
-const player = (deaths: Death[] = []): PlayerEvents => ({ agent: "Jett", role: "Duelist", deaths, kills: [], rounds: [{ round: 1, side: "attack", won: true, hits: [0, 0, 0], dealt: 0, weapon: null, hitWho: 0, kills: 0 }], plants: [], clutches: [] });
+const player = (deaths: Death[] = []): PlayerEvents => ({ agent: "Jett", role: "Duelist", deaths, kills: [], rounds: [{ round: 1, side: "attack", won: true, hits: [0, 0, 0], dealt: 0, weapon: null, hitWho: 0, kills: 0 }], results: ["won"], plants: [], clutches: [] });
 const kept = (n: number, players: Record<string, PlayerEvents>, map = "Ascent"): MatchEvents => ({ v: 1, matchId: `aaaaaaaa-0000-0000-0000-${String(n).padStart(12, "0")}`, at: `2026-12-${10 + n}T00:00:00.000Z`, queue: "competitive", map, mapId: "map-1", players });
 
 test("the store: a file per match, players merged, a broken file skipped, no odd file names", async () => {
@@ -207,14 +207,21 @@ function deaths(events: Pick<EventStore, "of">) {
   turnOn(roster, "1", { kind: "member", puuid: "me" }, "Me_#1");
   turnOff(roster, "2", { kind: "member", puuid: "quiet" }, "Quiet#1");
   const drawn: any[] = [];
-  const x = createDeathCommands({ roster: () => roster, events: events as EventStore, names: () => ({ maps: {}, agents: {}, ranks: {}, minimaps: { "map-1": MINIMAP } }), userName: (id) => (id === "1" ? "me.discord" : "quiet"), render: async (i) => (drawn.push(i), new Uint8Array([1])), image: async () => null });
+  const x = createDeathCommands({ roster: () => roster, events: events as EventStore, names: () => ({ maps: {}, agents: {}, ranks: {}, minimaps: { "map-1": { ...MINIMAP, places: [{ name: "B Boba", at: [0, 0] as Point }, { name: "A Main", at: [9000, 0] as Point }] } } }), userName: (id) => (id === "1" ? "me.discord" : "quiet"), render: async (i) => (drawn.push(i), new Uint8Array([1])), image: async () => null });
   const run = async (options: Record<string, string>, user = "1") => {
     let said: any;
     let deferred = false;
     await x.command({ user: { id: user }, options: { getString: (n) => options[n] ?? null }, deferReply: async () => void (deferred = true), editReply: async (r) => { expect(deferred).toBe(true); said = r; } });
     return said;
   };
-  return { ...x, run, drawn };
+  const press = async (customId: string, values?: string[]) => {
+    let said: any;
+    let updated = false;
+    await x.change({ customId, values, deferUpdate: async () => void (updated = true), editReply: async (r) => void (said = r) });
+    expect(updated).toBe(true);
+    return said;
+  };
+  return { ...x, run, press, drawn, roster };
 }
 
 test("/deaths: for people with recaps on only; one map, one side or both; pings nobody", async () => {
@@ -239,4 +246,35 @@ test("/deaths: for people with recaps on only; one map, one side or both; pings 
   expect(await x.choices({ name: "map", value: "" }, null, "1")).toEqual([{ name: "Ascent (2)", value: "Ascent" }, { name: "Bind (1)", value: "Bind" }]);
   expect(await x.choices({ name: "map", value: "" }, "user:2", "1")).toEqual([]);
   expect((await x.choices({ name: "player", value: "" }, null, "2")).map((c) => c.value)).toEqual(["user:1"]);
+});
+
+test("the buttons and the menu redraw the same post, keep the rest of the choice, and stop when recaps go off", async () => {
+  const store = createEventStore(join(dir, "events"));
+  const d = [...Array.from({ length: 10 }, () => death([0, 0])), { ...death([5, 5]), side: "defence" as const }];
+  await store.save(kept(1, { me: player(d) }));
+  await store.save(kept(2, { me: player([death([1, 1])]) }, "Bind"));
+  const x = deaths(store);
+  const first = await x.run({ map: "Ascent" });
+  expect(first.content).toBe("Attack: 10 of 10 deaths near **B Boba**"); // one death on defence says nothing about habits
+  const [sides, maps] = first.components.map((r: any) => r.toJSON().components);
+  expect(sides.map((b: any) => [b.custom_id, Boolean(b.disabled)])).toEqual([["dm:side:1:both:Ascent", true], ["dm:side:1:attack:Ascent", false], ["dm:side:1:defence:Ascent", false]]);
+  expect(maps[0].options.map((o: any) => o.value)).toEqual(["Bind"]);
+  const defence = await x.press("dm:side:1:defence:Ascent");
+  expect(x.drawn.at(-1)).toMatchObject({ map: "Ascent", side: "defence" });
+  expect(defence.attachments).toEqual([]);
+  const menu = defence.components[1].toJSON().components[0].custom_id;
+  const bind = await x.press(menu, ["Bind"]); // no deaths there on defence: words, and the way back
+  expect(bind.content).toContain("No deaths on record");
+  expect(bind.files).toBeUndefined();
+  expect(bind.components).toHaveLength(2);
+  await x.press("dm:side:1:both:Bind");
+  expect(x.drawn.at(-1)).toMatchObject({ map: "Bind", side: null });
+  x.roster["1"]!.enabled = false;
+  expect(await x.press("dm:side:1:both:Ascent")).toBeUndefined();
+  expect(await x.press("dm:side:2:both:Ascent")).toBeUndefined();
+});
+
+test("near a named place, only when it's close", () => {
+  const places = [{ name: "A", at: [0, 0] as Point }, { name: "B", at: [3000, 0] as Point }];
+  expect([placeNear(places, [1600, 0]), placeNear(places, [100, 0]), placeNear(places, [0, 9000]), placeNear(undefined, [0, 0])]).toEqual(["B", "A", null, null]);
 });

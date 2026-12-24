@@ -19,7 +19,7 @@ Five commands; everything else is a button or a menu.
 | `/deaths map: player: side:` | Where someone with recaps on keeps dying on a map, and which of those were silly peeks |
 | `/blame player:`, `/praise player:` | Judge someone on your latest match together (top frag, mid or bottom frag), with a line to match; with no player, your squad's bottom frag or MVP. The lines come in any language (`VERDICT_LANGUAGE`), and your own built-in ones can go in `config/verdict-lines.json` |
 
-Under every **shop post**: preview any of its skins, or add one to your own wishlist. Under every **recap**: 👑 Praise, 💀 Blame, 🧠 Coach me. Under every **verdict**: 🎲 Another line, ⚖️ Appeal.
+Under every **shop post**: preview any of its skins, or add one to your own wishlist. Under every **recap**: ▶ Replay (the match as a short GIF, when its rounds are kept), 👑 Praise, 💀 Blame, 🧠 Coach me. Under every **verdict**: 🎲 Another line, ⚖️ Appeal.
 
 ## How it works
 

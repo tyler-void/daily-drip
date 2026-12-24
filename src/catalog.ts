@@ -19,7 +19,7 @@ export const AGENTS_URL = "https://valorant-api.com/v1/agents?isPlayableCharacte
 export const RANKS_URL = "https://valorant-api.com/v1/competitivetiers";
 export const DEFAULT_CATALOG_FILE = "data/catalog.json";
 /** Bump when the cached shape changes, so an older catalog.json is fetched again. */
-export const CATALOG_SCHEMA = 11;
+export const CATALOG_SCHEMA = 12;
 
 export interface GameVersion {
   version: string;
@@ -73,6 +73,8 @@ export interface Minimap {
   yMultiplier: number;
   xAdd: number;
   yAdd: number;
+  /** The map's named places, in game coordinates: "B Boba". */
+  places?: { name: string; at: [number, number] }[];
 }
 
 export type AbilitySlot = "grenade" | "ability1" | "ability2" | "ultimate";
@@ -290,11 +292,16 @@ export function buildNames(maps: unknown, agents: unknown, ranks: unknown, weapo
     const minimap = text(field(map, "displayIcon"));
     const n = (key: string) => field(map, key);
     const [xMultiplier, yMultiplier, xAdd, yAdd] = [n("xMultiplier"), n("yMultiplier"), n("xScalarToAdd"), n("yScalarToAdd")];
+    const places = asArray(field(map, "callouts")).flatMap((c) => {
+      const [x, y] = [field(field(c, "location"), "x"), field(field(c, "location"), "y")];
+      const label = [text(field(c, "superRegionName")), text(field(c, "regionName"))].filter(Boolean).join(" ");
+      return label && typeof x === "number" && typeof y === "number" ? [{ name: label, at: [x, y] as [number, number] }] : [];
+    });
     for (const key of [path, uuid?.toLowerCase()]) {
       if (!key) continue;
       names.maps[key] = name;
       if (minimap && typeof xMultiplier === "number" && xMultiplier !== 0 && typeof yMultiplier === "number" && typeof xAdd === "number" && typeof yAdd === "number") {
-        (names.minimaps as NonNullable<CatalogNames["minimaps"]>)[key] = { url: minimap, xMultiplier, yMultiplier, xAdd, yAdd };
+        (names.minimaps as NonNullable<CatalogNames["minimaps"]>)[key] = { url: minimap, xMultiplier, yMultiplier, xAdd, yAdd, places };
       }
       if (art) (names.mapArt as Record<string, string>)[key] = art;
     }

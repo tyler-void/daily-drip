@@ -46,6 +46,8 @@ export interface PlayerEvents {
   kills: { round: number; at: Point; side: Side | null; by: "enemy" | "teammate" }[];
   /** Per round played: hits on head, body and legs, damage dealt, the gun, how many enemies were hit and how many killed. */
   rounds: { round: number; side: Side | null; won: boolean; hits: [number, number, number]; dealt: number; weapon: string | null; hitWho: number; kills: number }[];
+  /** How every round ended for their team, away ones included; null when the data doesn't say. */
+  results: ("won" | "lost" | null)[];
   /** Their spike plants; the place is null when the data doesn't say. */
   plants: { round: number; at: Point | null; site: string | null }[];
   /** Last one alive against one or more until the round was won: against how many. */
@@ -84,7 +86,7 @@ export function eventsOf(rounds: RoundLog, teamOf: Map<string, string>, puuid: s
   const team = teamOf.get(puuid);
   const mates = [...teamOf].filter(([id, t]) => t === team && id !== puuid).map(([id]) => id);
   const enemies = [...teamOf].filter(([, t]) => t !== team).map(([id]) => id);
-  const out: PlayerEvents = { agent, role, deaths: [], kills: [], rounds: [], plants: [], clutches: [] };
+  const out: PlayerEvents = { agent, role, deaths: [], kills: [], rounds: [], results: rounds.rounds.map((r) => (r.winner === null ? null : r.winner === team ? "won" : "lost")), plants: [], clutches: [] };
   rounds.rounds.forEach((r, i) => {
     const round = i + 1;
     const side: Side | null = r.attackers === null ? null : r.attackers === team ? "attack" : "defence";
@@ -150,6 +152,12 @@ export function repeatedSpot(deaths: { at: Point }[]): { at: Point; count: numbe
   return { at: [mean(0), mean(1)], count: best.length };
 }
 
+/** The named place closest to a spot, if one is close enough to say "near" it. The data has a point per place, not its outline. */
+export function placeNear(places: { name: string; at: Point }[] | undefined, at: Point): string | null {
+  const [best] = (places ?? []).map((p) => ({ name: p.name, far: distance(p.at, at) })).sort((a, b) => a.far - b.far);
+  return best && best.far <= ALONE ? best.name : null;
+}
+
 const SHOTGUNS = ["Bucky", "Judge", "Shorty"];
 
 export interface Bullets {
@@ -188,6 +196,8 @@ export interface EventStore {
   save(events: MatchEvents): Promise<void>;
   /** Match ID -> the players kept from it. */
   kept(): Promise<Map<string, Set<string>>>;
+  /** One match, with everyone kept from it. */
+  get(matchId: string): Promise<MatchEvents | null>;
   /** One player's matches, newest first. */
   of(puuid: string): Promise<(Omit<MatchEvents, "players"> & { mine: PlayerEvents })[]>;
 }
@@ -238,6 +248,7 @@ export function createEventStore(dir: string): EventStore {
       last = next.catch(() => {});
       return next;
     },
+    get: async (matchId) => (await load()).get(matchId) ?? null,
     kept: async () => new Map([...(await load())].map(([id, m]) => [id, new Set(Object.keys(m.players))])),
     of: async (puuid) =>
       [...(await load()).values()]

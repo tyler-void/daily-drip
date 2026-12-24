@@ -49,6 +49,7 @@ export function helpEmbed(info: HelpInfo, opts: { isOwner: boolean; shared: bool
         S().helpRecapsButtons,
         S().helpRecapCommand,
         S().helpDeaths,
+        S().helpReplay,
       ].join("\n"),
     });
     fields.push({

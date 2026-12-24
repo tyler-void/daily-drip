@@ -36,6 +36,8 @@ export interface RecapInput {
   riotNames?: Record<string, string>;
   /** Silly peeks and bullets landed, for people with recaps on (src/notify/roundText.ts). */
   roundText?: string;
+  /** Whether its rounds are kept, for the ▶ Replay button. */
+  replay?: boolean;
   /** The coach's tip per tracked player (src/coach.ts), when there is one. */
   tips?: Record<string, string>;
 }
@@ -112,16 +114,17 @@ export function recapMessage(input: RecapInput): DiscordMessage {
   };
   // Ping the tracked players who are mapped to a Discord user, and only them.
   const pinged = [...new Set(trackedPlayers.flatMap((p) => (input.discordIds?.[p.puuid] ? [input.discordIds[p.puuid] as string] : [])))];
-  return { content: pinged.map((id) => `<@${id}>`).join(" "), embeds: [embed], allowedMentions: { users: pinged }, components: [recapButtons(recap.matchId)] };
+  return { content: pinged.map((id) => `<@${id}>`).join(" "), embeds: [embed], allowedMentions: { users: pinged }, components: [recapButtons(recap.matchId, input.replay)] };
 }
 
 /** The buttons under a recap (src/verdictCommands.ts answers them); the match ID rides in the custom ID. */
-export const RECAP_BUTTON = { praise: "rc:praise:", blame: "rc:blame:", coach: "rc:coach:" } as const;
+export const RECAP_BUTTON = { praise: "rc:praise:", blame: "rc:blame:", coach: "rc:coach:", replay: "rc:replay:" } as const;
 /** The legend card's button, under recaps and verdicts and in /drip (src/panel.ts answers it). */
 export const LEGEND_BUTTON = "drip:legend";
 
-export function recapButtons(matchId: string): ActionRowBuilder<MessageActionRowComponentBuilder> {
+export function recapButtons(matchId: string, replay = false): ActionRowBuilder<MessageActionRowComponentBuilder> {
   return new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+    ...(replay ? [new ButtonBuilder().setCustomId(RECAP_BUTTON.replay + matchId).setLabel(S().replay).setStyle(ButtonStyle.Primary)] : []),
     new ButtonBuilder().setCustomId(RECAP_BUTTON.praise + matchId).setLabel(S().praise).setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(RECAP_BUTTON.blame + matchId).setLabel(S().blame).setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(RECAP_BUTTON.coach + matchId).setLabel(S().coachMe).setStyle(ButtonStyle.Secondary),

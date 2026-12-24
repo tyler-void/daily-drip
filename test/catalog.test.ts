@@ -226,8 +226,8 @@ test("refreshCatalog: failing name lists leave names null and mark the catalog i
 });
 
 test("minimaps come with how coordinates fall on them, and only when that's complete", () => {
-  const map = { uuid: "ABC", mapUrl: "/Game/Maps/X/X", displayName: "X", displayIcon: "https://media.valorant-api.com/x.png", xMultiplier: 0.0001, yMultiplier: -0.0001, xScalarToAdd: 0.5, yScalarToAdd: 0.6 };
-  const want = { url: map.displayIcon, xMultiplier: 0.0001, yMultiplier: -0.0001, xAdd: 0.5, yAdd: 0.6 };
+  const map = { uuid: "ABC", mapUrl: "/Game/Maps/X/X", displayName: "X", displayIcon: "https://media.valorant-api.com/x.png", xMultiplier: 0.0001, yMultiplier: -0.0001, xScalarToAdd: 0.5, yScalarToAdd: 0.6, callouts: [{ regionName: "Boba", superRegionName: "B", location: { x: 1, y: 2 } }, { regionName: "Lost", superRegionName: "B" }] };
+  const want = { url: map.displayIcon, xMultiplier: 0.0001, yMultiplier: -0.0001, xAdd: 0.5, yAdd: 0.6, places: [{ name: "B Boba", at: [1, 2] as [number, number] }] };
   expect(buildNames([map], [], []).minimaps).toEqual({ abc: want, "/Game/Maps/X/X": want });
   expect(buildNames([{ ...map, xMultiplier: 0 }], [], []).minimaps).toEqual({}); // the range has none
 });

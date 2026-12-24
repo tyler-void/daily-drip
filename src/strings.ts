@@ -49,8 +49,23 @@ export const DEFAULT_STRINGS = {
   bulletsNoKill: "rounds with hits and no kill: {n}",
   bulletsShotgun: "rounds with a shotgun, not counted: {n}",
   // /deaths
+  /** The replay button under a recap, and the words in the film. */
+  replay: "▶ Replay",
+  replayRound: "Round {n}",
+  replayKills: "kills",
+  replayDeaths: "deaths",
+  replayScore: "score",
+  replayLead: "Kills minus deaths",
+  replayNone: "There's no replay of this match: it's kept only for people with recaps on.",
+  replayThere: "This match's replay is already up: {link}",
+  replayDrawing: "The replay is being drawn; it lands under the recap in a moment.",
+  replayFailed: "The replay couldn't be drawn just now. Try again in a moment.",
   sideAttack: "Attack",
   sideDefence: "Defence",
+  sideBoth: "Both sides",
+  /** The menu under /deaths. {side}, {n} of {deaths}, {place}: a corner's name on the map. */
+  deathsMapMenu: "Another map…",
+  deathsNear: "{side}: {n} of {deaths} deaths near **{place}**",
   /** {who}, {map}. */
   deathsTitle: "{who} on {map}: where it ended",
   deathsMatches: "Matches: {n}",
@@ -391,7 +406,8 @@ export const DEFAULT_STRINGS = {
   helpShopMenus: "Under each shop: **▶ Preview a skin** (only you see it) and **♥ Add to my wishlist**. Wishlist hits come to you by DM.",
   helpRecapsName: "Match recaps",
   helpRecapsOn: "With recaps on, a recap card goes in {channel} after each of your matches, with a coach's tip.",
-  helpDeaths: "`/deaths map: player:` · where someone with recaps on keeps dying on a map, and which deaths were silly peeks.",
+  helpReplay: "**▶ Replay** under a recap · the match as a short film: kills and deaths on the map, the K/D and the score, round by round.",
+  helpDeaths: "`/deaths map: player:` · where someone with recaps on keeps dying on a map, and which deaths were silly peeks. Buttons under it change the side and the map.",
   helpRecapsButtons: "Under each recap: **👑 Praise** · **💀 Blame** someone from that match · **🧠 Coach me** · **📖 Legend** (what every column and chip means).",
   helpRecapCommand: "`/recap player: match:` · a recap of anyone's recent match: pick the player, then the match from their list.",
   helpVerdictName: "Blame and praise",

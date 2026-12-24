@@ -332,6 +332,7 @@ test("the lines about their rounds: at first post and after the RR edit, for peo
   expect(x.edits).toHaveLength(1);
   expect(x.edits[0]!.message.embeds[0]!.description).toContain("+21 RR");
   expect(lines(x.edits[0]!.message)).toBe(1);
+  for (const message of [x.posts[0]!, x.edits[0]!.message]) expect(JSON.stringify(message.components)).toContain("rc:replay:m-1");
   expect(seen.at(-1)).toMatchObject({ where: "remember" });
   expect(seen.at(-1)!.recap.roundLog).toBeUndefined();
 });
