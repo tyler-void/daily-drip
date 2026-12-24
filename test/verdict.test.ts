@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { Gemini } from "../src/gemini.ts";
 import type { MatchRecap, RecapPlayer } from "../src/recap.ts";
 import { appealLine, appealPrompt, cannedAppeal, englishLeak, lineOk, retrieveExamples, traits, cannedCaptions, cannedJudgement, DEFAULT_LINES, factSheet, grounded, setVerdictLines, verdictLines, captionPrompt, captions, judge, judgementLine, judgementPrompt, pickVerdict, rank } from "../src/verdict.ts";
-import { JUDGEMENT_FILE, judgementMessage, keepVerdict, matchTogether, quotedLines, VERDICT_BUTTON, VERDICT_FILE, verdictMessage, withVerdictButtons } from "../src/verdictCommands.ts";
+import { JUDGEMENT_FILE, judgementMessage, keepVerdict, matchTogether, onlyPing, quotedLines, VERDICT_BUTTON, VERDICT_FILE, verdictMessage, withVerdictButtons } from "../src/verdictCommands.ts";
 import { RECAP_BUTTON, recapMessage } from "../src/notify/recapMessage.ts";
 import type { Person } from "../src/recapLookup.ts";
 import type { Henrik } from "../src/henrik.ts";
@@ -296,4 +296,13 @@ test("a squad's verdict says what nobody on the team could do, when it's true", 
   const say = (r: MatchRecap) => verdictMessage(pickVerdict(r, ["a", "b"], "both")!, {}, null, {}, nameOf, names).content;
   expect(say(team)).toContain("Nobody on this team had a long smoke.");
   expect(say({ ...team, players: team.players.slice(0, 4) })).not.toContain("Nobody on this team");
+});
+
+test("an automatic verdict names everyone but pings only who agreed to it", () => {
+  const v = pickVerdict(recap, ["me", "mate"], "both", "me")!;
+  const post = verdictMessage(v, {}, null, { me: "1", mate: "2" }, nameOf);
+  expect(post.allowedMentions).toEqual({ users: ["2", "1"] });
+  expect(onlyPing(post.allowedMentions, ["1", "9"])).toEqual({ users: ["1"] });
+  expect(onlyPing(post.allowedMentions, [])).toEqual({ users: [] });
+  expect(post.content).toContain("<@2>");
 });

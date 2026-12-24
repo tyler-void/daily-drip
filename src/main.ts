@@ -39,7 +39,7 @@ import { createMatchPicker } from "./matchPicker.ts";
 import { createMatchCache, type Person } from "./recapLookup.ts";
 import type { MatchRecap, RecapPlayer } from "./recap.ts";
 import { type AppealCase, appealLine, cannedAppeal, type Captions, cannedCaptions, cannedJudgement, captions, type Judgement, judgementLine, pickVerdict, setVerdictLines, type Verdict } from "./verdict.ts";
-import { blameCommand, judgementMessage, listenForVerdictCommands, postable, praiseCommand, verdictMessage } from "./verdictCommands.ts";
+import { onlyPing, blameCommand, judgementMessage, listenForVerdictCommands, postable, praiseCommand, verdictMessage } from "./verdictCommands.ts";
 import { createRecapPoller, type PdApi } from "./recapPoll.ts";
 import { createRecapScheduler, isPlayingValorant } from "./recapScheduler.ts";
 import { authenticate } from "./riot/auth.ts";
@@ -486,6 +486,7 @@ function startRecaps() {
 
   const poller = createRecapPoller({
     topUp,
+    linked: () => people().filter((p) => p.linked),
     recap: state.recap,
     save: () => saveState(state),
     queues: config.RECAP_QUEUES.split(","),
@@ -509,7 +510,9 @@ function startRecaps() {
         ? async (recap, tracked, recapMessageId) => {
             const v = pickVerdict(recap, tracked, "both");
             if (v?.pool !== "squad") return;
-            await poster.post({ ...(await postable({ kind: "verdict", v, header: "The squad's verdict" }, { build: buildVerdict, buildJudgement })), replyTo: recapMessageId });
+            const post = await postable({ kind: "verdict", v, header: "The squad's verdict" }, { build: buildVerdict, buildJudgement });
+            // Friends without recaps on are named, not pinged: only the roster agreed to automatic pings.
+            await poster.post({ ...post, allowedMentions: onlyPing(post.allowedMentions, active(state.recap.roster).map((e) => e.discordUserId)), replyTo: recapMessageId });
             log.info("verdict posted", { match: recap.matchId.slice(0, 8), squad: v.ranked.length });
           }
         : undefined,

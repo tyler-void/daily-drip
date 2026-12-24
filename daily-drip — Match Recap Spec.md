@@ -136,6 +136,7 @@ Everyone on the roster put themselves there; the owner can remove people but nev
 - `/recap join` explains first, in an ephemeral reply, that their match stats will be posted in the channel. It needs a confirm button.
 - When a linked member unlinks, their recap entry goes with them.
 - **Decided 2026-11-25 (owner):** automatic recaps stay opt-in; linked members join with `/recap on`, and are never added or pinged before that. `/recap show` stays open for anyone's match, linked or not, since it shows the same public match data tracker sites do, and it pings nobody.
+- **Decided 2026-12-24 (owner):** when someone with recaps on plays, linked friends on their team who never set recaps either way are shown with them: their line, a coach's tip, and a place in the squad's verdict. They are never pinged for it, get no RR (only the roster's is read), and their other matches are still not posted. Turning recaps off in `/drip` keeps someone out of this too. Until then a recap named only the roster, so ten matches in a row showed one player of a party of two or three.
 - The Riot ID shown is re-read from E11/H2 on each match, since players rename.
 
 ## Recap message

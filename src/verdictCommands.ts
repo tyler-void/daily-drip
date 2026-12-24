@@ -69,6 +69,11 @@ export function verdictMessage(v: Verdict, captions: Captions, png: Uint8Array |
   };
 }
 
+/** The same mentions, pinging only these users; the others are still named. */
+export function onlyPing(mentions: DiscordMessage["allowedMentions"], userIds: string[]): DiscordMessage["allowedMentions"] {
+  return { ...mentions, users: (mentions.users ?? []).filter((id) => userIds.includes(id)) };
+}
+
 export interface VerdictCommandDeps {
   people(): Person[];
   lookup: LookupDeps;
