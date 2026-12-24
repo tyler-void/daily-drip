@@ -105,16 +105,16 @@ export function createRecapCommands(deps: RecapCommandDeps) {
   }
 
   async function off(userId: string): Promise<string> {
-    const result = roster.turnOff(deps.roster(), userId);
+    const result = roster.turnOff(deps.roster(), userId, deps.standing(userId), deps.riotNameOf(userId), new Date(now()));
     if (result.ok) await deps.save();
     return result.ok ? S().recapsOffDone : result.reason;
   }
 
   /** A followed person stops following their Riot ID; the entry is deleted. */
   async function leave(userId: string): Promise<string> {
-    const result = roster.leave(deps.roster(), userId);
+    const result = roster.leave(deps.roster(), userId, deps.standing(userId), new Date(now()));
     if (result.ok) await deps.save();
-    return result.ok ? S().leaveDone : result.reason;
+    return !result.ok ? result.reason : deps.roster()[userId] ? S().recapsOffDone : S().leaveDone;
   }
 
   async function trigger(userId: string, mode: "presence" | "poll"): Promise<string> {
@@ -133,7 +133,7 @@ export function createRecapCommands(deps: RecapCommandDeps) {
   /** Owner only: remove someone's recaps. */
   async function remove(callerId: string, targetId: string): Promise<string> {
     if (callerId !== deps.ownerId) return S().removeOwnerOnly;
-    const result = roster.remove(deps.roster(), targetId);
+    const result = roster.remove(deps.roster(), targetId, deps.standing(targetId), deps.riotNameOf(targetId), new Date(now()));
     if (result.ok) await deps.save();
     return result.ok ? (result.value.deleted ? S().removeDeleted : S().removeOff) : result.reason;
   }

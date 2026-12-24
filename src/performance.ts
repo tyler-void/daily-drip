@@ -35,6 +35,7 @@ export async function withPerformance(recap: MatchRecap, henrik: Pick<Henrik, "m
     }
     const other = await Promise.race([request, late]);
     if (!other?.players.some((p) => p.perf != null)) return missed(recap);
+    misses.delete(recap.matchId); // someone else may have given up waiting for this same answer
     const scored = new Map(other.players.map((p) => [p.puuid, p]));
     return { ...recap, players: recap.players.map((p) => ({ ...p, perf: scored.get(p.puuid)?.perf ?? null, perfParts: scored.get(p.puuid)?.perfParts ?? null })) };
   } catch (err) {

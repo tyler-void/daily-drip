@@ -120,3 +120,28 @@ test("a rename seen in a match updates the shown Riot ID", () => {
   expect(refreshRiotName(roster, "p-friend", "NewName#0003")).toBe(false);
   expect(refreshRiotName(roster, "p-unknown", "X#1")).toBe(false);
 });
+
+const LINKED = { kind: "member", puuid: "p-linked" } as const;
+
+test("a linked person who never chose can opt out in one step, and so can the owner for them", () => {
+  const roster: Roster = {};
+  expect(turnOff(roster, "7").ok).toBe(false); // not linked: nothing to keep out of
+  expect(turnOff(roster, "7", { kind: "member", puuid: null }).ok).toBe(false);
+  expect(turnOff(roster, "7", LINKED, "Pal#1")).toMatchObject({ ok: true, value: { tier: "linked", enabled: false, puuid: "p-linked" } });
+  expect(active(roster)).toEqual([]);
+  expect(turnOn(roster, "7", LINKED, "Pal#1").ok).toBe(true);
+  expect(active(roster)).toHaveLength(1);
+  const other: Roster = {};
+  expect(remove(other, "7", LINKED, "Pal#1")).toMatchObject({ ok: true, value: { deleted: false } });
+  expect(other["7"]!.enabled).toBe(false);
+  expect(remove({}, "7").ok).toBe(false);
+});
+
+test("someone who followed a Riot ID and linked it later stays out after they stop following, or are removed", () => {
+  for (const end of [(r: Roster) => leave(r, "7", LINKED), (r: Roster) => remove(r, "7", LINKED)]) {
+    const roster: Roster = {};
+    join(roster, "7", { kind: "none" }, { puuid: "p-linked", riotName: "Pal#1", region: "ap" });
+    expect(end(roster).ok).toBe(true);
+    expect(roster["7"]).toMatchObject({ tier: "linked", enabled: false, riotName: "Pal#1" });
+  }
+});

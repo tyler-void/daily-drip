@@ -1199,8 +1199,8 @@ function settingsHtml(s, help = helpData) {
   const recap = s.recap;
   return `<div class="view-head"><h2>${esc(T.setTitle)}</h2></div><div class="settings">
     <section class="panel row-set"><div><div class="label">${esc(T.setLinked)}</div>${s.dead ? `<div class="warn">${esc(T.setDead)}</div>` : ""}</div></section>
-    ${s.recapsOn ? `<section class="panel row-set"><div><div class="label">${esc(T.setRecaps)}</div><div class="hint">${esc(T.setRecapsHint)}</div></div>
-      ${recap ? seg("recap", recap.enabled ? "on" : "off", [["on", T.setOn], ["off", T.setOff]]) : `<button class="btn" data-set="on">${roll(T.setJoin)}</button>`}</section>
+    ${s.recapsOn ? `<section class="panel row-set"><div><div class="label">${esc(T.setRecaps)}</div><div class="hint">${esc(!recap ? T.setNotOnRoster : recap.enabled ? T.setRecapsHint : T.setOffHint)}</div></div>
+      ${recap ? seg("recap", recap.enabled ? "on" : "off", [["on", T.setOn], ["off", T.setOff]]) : `<div class="set-pair"><button class="btn" data-set="on">${roll(T.setJoin)}</button><button class="btn danger" data-set="off">${roll(T.setKeepOut)}</button></div>`}</section>
       ${recap ? `<section class="panel row-set"><div><div class="label">${esc(T.setTrigger)}</div></div>${seg("trigger", recap.trigger, [["presence", T.setPresence], ["poll", T.setPoll]])}</section>
       <section class="panel row-set"><div></div><button class="btn danger" data-set="leave">${roll(T.setLeave)}</button></section>` : ""}` : `<section class="panel row-set"><div class="hint">${esc(T.actRecapsOff)}</div></section>`}
   </div>${help ? helpHtml(help) : ""}`;

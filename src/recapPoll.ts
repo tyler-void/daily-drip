@@ -53,9 +53,9 @@ export interface RecapPollDeps {
   /** The coach's tips by PUUID; {} (or a failure) means none. */
   tips?: (input: RecapInput) => Promise<Record<string, string>>;
   /** Each recap's match, kept for the buttons under it (the shared match cache). */
-  /** People with a linked Riot account, for the friends a roster member played with. */
-  linked?: () => { puuid: string; riotName: string | null }[];
   remember?: (recap: MatchRecap, rr: Record<string, RrState>) => void;
+  /** People with a linked Riot account, for the friends a roster member played with. */
+  linked?: () => { puuid: string; discordUserId: string; riotName: string | null }[];
   /** Adds the Performance Score to a match read through Riot (src/performance.ts); never throws. */
   topUp?: (recap: MatchRecap) => Promise<MatchRecap>;
   /** After a recap with two or more tracked teammates: the verdict, as a reply to it. Failures are logged. */
@@ -92,10 +92,10 @@ export function createRecapPoller(deps: RecapPollDeps): RecapPoller {
   /**
    * Linked people on a tracked player's team who never set recaps either way: they're shown, coached
    * and judged with their friend, but never pinged, and their own matches aren't followed. Someone
-   * who switched recaps off has an entry, and stays out.
+   * who switched recaps off has an entry, and stays out, whichever Riot account they link later.
    */
   function friendsOf(recap: MatchRecap, tracked: string[]): string[] {
-    const linked = new Set((deps.linked?.() ?? []).map((p) => p.puuid));
+    const linked = new Set((deps.linked?.() ?? []).filter((p) => !deps.recap.roster[p.discordUserId]).map((p) => p.puuid));
     const teams = new Set(recap.players.filter((p) => tracked.includes(p.puuid)).map((p) => p.teamId));
     return recap.players.filter((p) => linked.has(p.puuid) && teams.has(p.teamId) && !findByPuuid(deps.recap.roster, p.puuid)).map((p) => p.puuid);
   }
