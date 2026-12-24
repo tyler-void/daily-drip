@@ -231,3 +231,19 @@ test("minimaps come with how coordinates fall on them, and only when that's comp
   expect(buildNames([map], [], []).minimaps).toEqual({ abc: want, "/Game/Maps/X/X": want });
   expect(buildNames([{ ...map, xMultiplier: 0 }], [], []).minimaps).toEqual({}); // the range has none
 });
+
+test("refreshCatalog: when only a name list fails, the names it had stay, and the next run tries again", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "drip-names-"));
+  try {
+    for (const url of [MAPS_URL, AGENTS_URL, RANKS_URL]) {
+      const { http } = fakeHttp({ [WEAPONS_URL]: () => Response.json(weaponsData), [TIERS_URL]: () => Response.json(tiersData), [THEMES_URL]: () => Response.json(themesData), [MAPS_URL]: () => Response.json(mapsData), [AGENTS_URL]: () => Response.json(agentsData), [RANKS_URL]: () => Response.json(ranksData), ...linkRoutes, [url]: () => new Response("", { status: 503 }) });
+      const names = buildNames(mapsData, agentsData, ranksData);
+      const old = { schema: CATALOG_SCHEMA - 1, gameVersion: GAME_VERSION, fetchedAt: "", skins: {}, tiers: {}, prices: null, fandom: null, names, incomplete: false } as unknown as Catalog;
+      const next = await refreshCatalog(http, GAME_VERSION, old, join(dir, "catalog.json"));
+      expect(next?.names).toEqual(names);
+      expect(next?.incomplete).toBe(true);
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

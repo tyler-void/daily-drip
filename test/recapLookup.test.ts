@@ -107,3 +107,9 @@ test("a match about to be judged gets its scores, and keeps them for the next cl
   expect(await matchToJudge("aaaaaaaa-0000-0000-0000-000000000000", [], deps)).toBe(scored);
   expect(cache.get("aaaaaaaa-0000-0000-0000-000000000000")).toBe(scored);
 });
+
+test("a kept match loses its rounds: they're most of its size, and nobody asks a kept match for them", () => {
+  const cache = createMatchCache();
+  cache.set({ matchId: "m-big", completed: true, players: [], roundLog: { rounds: [], kills: [] } } as never);
+  expect(cache.get("m-big")).toEqual({ matchId: "m-big", completed: true, players: [], roundLog: undefined } as never);
+});

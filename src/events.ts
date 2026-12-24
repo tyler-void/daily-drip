@@ -15,7 +15,7 @@ export type Side = "attack" | "defence";
 
 /** A match's rounds with everyone in them, as read; never stored like this. */
 export interface RoundLog {
-  rounds: { attackers: string | null; winner: string | null; stats: Record<string, { dealt: number; hits: [number, number, number]; hitWho: number; weapon: string | null; away: boolean }> }[];
+  rounds: { attackers: string | null; winner: string | null; plant?: { by: string; at: Point | null; site: string | null } | null; stats: Record<string, { dealt: number; hits: [number, number, number]; hitWho: number; weapon: string | null; away: boolean }> }[];
   kills: { round: number; time: number; killer: string; victim: string; at: Point; where: Record<string, Point> }[];
 }
 
@@ -46,7 +46,9 @@ export interface PlayerEvents {
   kills: { round: number; at: Point; side: Side | null; by: "enemy" | "teammate" }[];
   /** Per round played: hits on head, body and legs, damage dealt, the gun, how many enemies were hit and how many killed. */
   rounds: { round: number; side: Side | null; won: boolean; hits: [number, number, number]; dealt: number; weapon: string | null; hitWho: number; kills: number }[];
-  /** Last one alive against one or more, and the round won: against how many. */
+  /** Their spike plants; the place is null when the data doesn't say. */
+  plants: { round: number; at: Point | null; site: string | null }[];
+  /** Last one alive against one or more until the round was won: against how many. */
   clutches: { round: number; against: number }[];
 }
 export interface MatchEvents {
@@ -82,7 +84,7 @@ export function eventsOf(rounds: RoundLog, teamOf: Map<string, string>, puuid: s
   const team = teamOf.get(puuid);
   const mates = [...teamOf].filter(([id, t]) => t === team && id !== puuid).map(([id]) => id);
   const enemies = [...teamOf].filter(([, t]) => t !== team).map(([id]) => id);
-  const out: PlayerEvents = { agent, role, deaths: [], kills: [], rounds: [], clutches: [] };
+  const out: PlayerEvents = { agent, role, deaths: [], kills: [], rounds: [], plants: [], clutches: [] };
   rounds.rounds.forEach((r, i) => {
     const round = i + 1;
     const side: Side | null = r.attackers === null ? null : r.attackers === team ? "attack" : "defence";
@@ -93,29 +95,31 @@ export function eventsOf(rounds: RoundLog, teamOf: Map<string, string>, puuid: s
     for (const k of mine) out.kills.push({ round, at: k.at, side, by: teamOf.get(k.victim) === team ? "teammate" : "enemy" });
     if (stats && !stats.away) out.rounds.push({ round, side, won: r.winner === team, hits: stats.hits, dealt: stats.dealt, weapon: stats.weapon, hitWho: stats.hitWho, kills: killed });
 
+    if (r.plant?.by === puuid) out.plants.push({ round, at: r.plant.at, site: r.plant.site });
+
+    // Who is dead, kill by kill. A kill lists where the living stand, so someone listed again after
+    // their death was revived (Sage, Clove, Phoenix).
+    const dead = new Set<string>();
+    let alone: number | null = null; // against how many, while they're the last one alive
     kills.forEach((k, order) => {
-      if (k.victim !== puuid) return;
-      const dead = new Set(kills.slice(0, order).map((x) => x.victim));
+      for (const id of Object.keys(k.where)) dead.delete(id);
+      if (k.victim === puuid) died(k, order);
+      dead.add(k.victim);
+      if (mates.length === 0 || !mates.every((id) => dead.has(id))) alone = null;
+      else if (!dead.has(puuid)) alone = Math.max(alone ?? 0, enemies.filter((id) => !dead.has(id)).length);
+      // Dying after that keeps it: the round can still be won by the spike.
+    });
+    if (alone && r.winner === team) out.clutches.push({ round, against: alone });
+
+    function died(k: RoundLog["kills"][number], order: number) {
       const near = mates.filter((id) => !dead.has(id)).flatMap((id) => (k.where[id] ? [distance(k.where[id], k.at)] : []));
       const nearest = near.length ? Math.round(Math.min(...near)) : null;
-      const traded = kills.some((x) => x.victim === k.killer && teamOf.get(x.killer) === team && x.time >= k.time && x.time - k.time <= TRADE_WINDOW_MS);
       const byEnemy = teamOf.get(k.killer) !== undefined && teamOf.get(k.killer) !== team;
+      const traded = byEnemy && kills.some((x) => x.victim === k.killer && teamOf.get(x.killer) === team && x.time >= k.time && x.time - k.time <= TRADE_WINDOW_MS);
       const last = mates.length > 0 && mates.every((id) => dead.has(id));
       const candidate = byEnemy && killed === 0 && !traded && !last && !stats?.away;
       const silly = candidate ? sillyReasons({ first: order === 0, dealt: stats?.dealt ?? 0, nearest, earlier: out.deaths, at: k.at, round }, role) : null;
       out.deaths.push({ round, at: k.at, side, traded, nearest, ...(silly ? { silly } : {}) });
-    });
-
-    // The last one standing, from the moment the last teammate fell, in a round that was won.
-    const gone = new Set<string>();
-    for (const k of kills) {
-      gone.add(k.victim);
-      if (gone.has(puuid)) break;
-      if (mates.length > 0 && mates.every((id) => gone.has(id))) {
-        const against = enemies.filter((id) => !gone.has(id)).length;
-        if (against > 0 && r.winner === team) out.clutches.push({ round, against });
-        break;
-      }
     }
   });
   return out;
@@ -182,8 +186,8 @@ export function bullets(p: Pick<PlayerEvents, "rounds">): Bullets {
 
 export interface EventStore {
   save(events: MatchEvents): Promise<void>;
-  /** Match IDs already kept. */
-  ids(): Promise<Set<string>>;
+  /** Match ID -> the players kept from it. */
+  kept(): Promise<Map<string, Set<string>>>;
   /** One player's matches, newest first. */
   of(puuid: string): Promise<(Omit<MatchEvents, "players"> & { mine: PlayerEvents })[]>;
 }
@@ -192,11 +196,17 @@ const MATCH_ID = /^[0-9a-f-]{8,40}$/i;
 
 /** One small file per match in `dir`. A match seen again keeps the players it had. */
 export function createEventStore(dir: string): EventStore {
-  let cache: Map<string, MatchEvents> | null = null;
+  let cache: Promise<Map<string, MatchEvents>> | null = null;
   let last: Promise<unknown> = Promise.resolve();
 
-  async function load(): Promise<Map<string, MatchEvents>> {
-    if (cache) return cache;
+  /** Read once and shared, so nobody gets a copy that misses a save. */
+  const load = () =>
+    (cache ??= read().catch((err: unknown) => {
+      cache = null;
+      throw err;
+    }));
+
+  async function read(): Promise<Map<string, MatchEvents>> {
     const files = await readdir(dir).catch((err: unknown) => {
       if (errorCode(err) === "ENOENT") return [];
       throw err;
@@ -210,7 +220,6 @@ export function createEventStore(dir: string): EventStore {
         log.warn("a match's round events can't be read; skipping it", { file, error: err });
       }
     }
-    cache = all;
     return all;
   }
 
@@ -229,7 +238,7 @@ export function createEventStore(dir: string): EventStore {
       last = next.catch(() => {});
       return next;
     },
-    ids: async () => new Set((await load()).keys()),
+    kept: async () => new Map([...(await load())].map(([id, m]) => [id, new Set(Object.keys(m.players))])),
     of: async (puuid) =>
       [...(await load()).values()]
         .flatMap(({ players, ...match }) => (players[puuid] ? [{ ...match, mine: players[puuid] }] : []))

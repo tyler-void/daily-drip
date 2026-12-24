@@ -67,7 +67,7 @@ export function createDeathCommands(deps: DeathDeps) {
     const side: Side | null = asked === "attack" || asked === "defence" ? asked : null;
     const wanted = (i.options.getString("map") ?? "").trim().toLowerCase();
     const matches = (await deps.events.of(entry.puuid)).filter((m) => m.map.toLowerCase() === wanted);
-    const player = entry.riotName ?? "?";
+    const player = entry.riotName ?? deps.userName(entry.discordUserId) ?? "?";
     const deaths = matches.flatMap((m) => m.mine.deaths).filter((d) => d.side !== null && (!side || d.side === side));
     if (deaths.length === 0) return void (await say(fill(S().deathsNone, { who: escapeMarkdown(player.split("#")[0] as string) })));
     const first = matches[0] as (typeof matches)[number];

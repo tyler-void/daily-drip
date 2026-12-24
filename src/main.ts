@@ -1,5 +1,5 @@
 // Entry point: the Discord bot plus the schedulers.
-// Runs once at start, then after every shop reset; answers /drip, /recap, /blame and /praise, and
+// Runs once at start, then after every shop reset; answers /drip, /recap, /deaths, /blame and /praise, and
 // the buttons under its posts, in between. With TOKEN_KEY set, members can link their own Riot
 // account (spec: Accounts).
 // With RECAP=on, match recaps are posted after games (Match Recap Spec).

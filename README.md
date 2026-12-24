@@ -10,12 +10,13 @@ It is read-only, and it needs neither the game nor the Riot Client running.
 
 ## Using it
 
-Four commands; everything else is a button or a menu.
+Five commands; everything else is a button or a menu.
 
 | | What it does |
 | --- | --- |
 | `/drip` | Your private panel: your account, shop and wishlist, with buttons for **My shop**, **Wishlist** (add with a form, remove from a menu), **Preview a skin** (any store skin's card and Riot's video, at any upgrade level, only for you), **Link Riot account** / **Unlink**, recaps on or off, and **How it works** |
 | `/recap player: match:` | A recap card of anyone's recent match: pick the player, then the match from their list |
+| `/deaths map: player: side:` | Where someone with recaps on keeps dying on a map, and which of those were silly peeks |
 | `/blame player:`, `/praise player:` | Judge someone on your latest match together (top frag, mid or bottom frag), with a line to match; with no player, your squad's bottom frag or MVP. The lines come in any language (`VERDICT_LANGUAGE`), and your own built-in ones can go in `config/verdict-lines.json` |
 
 Under every **shop post**: preview any of its skins, or add one to your own wishlist. Under every **recap**: 👑 Praise, 💀 Blame, 🧠 Coach me. Under every **verdict**: 🎲 Another line, ⚖️ Appeal.

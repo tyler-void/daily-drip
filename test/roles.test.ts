@@ -61,6 +61,8 @@ test("a match read through Riot gets its scores from HenrikDev, and goes out wit
   const api = (answer: () => Promise<MatchRecap | null>) => ({ match: async () => (asked++, answer()) });
   const full = await withPerformance(riot, api(async () => henrik), "ap");
   expect(full.players.map((p) => [p.puuid, p.acs, p.perf])).toEqual([["a", 200, 250], ["b", 150, 300]]);
+  const roundLog = { rounds: [], kills: [] };
+  expect((await withPerformance(riotMatch(), api(async () => ({ ...henrik, roundLog })), "ap")).roundLog).toBe(roundLog); // Riot's own data is read without rounds
   for (const [answer, wait] of [[async () => { throw new Error("down"); }], [async () => null], [() => new Promise<null>(() => {}), 5], [async () => match([P("a", "Jett", 1, null)])]] as [() => Promise<MatchRecap | null>, number?][]) {
     const r = riotMatch();
     expect(await withPerformance(r, api(answer), "ap", wait)).toBe(r);

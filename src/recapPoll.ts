@@ -199,7 +199,7 @@ export function createRecapPoller(deps: RecapPollDeps): RecapPoller {
     const teams = new Map<string, number>();
     for (const p of recap.players) if (shown.includes(p.puuid)) teams.set(p.teamId, (teams.get(p.teamId) ?? 0) + 1);
     if (deps.verdict && !late && [...teams.values()].some((n) => n >= 2)) {
-      await deps.verdict(recap, shown, messageId).catch((err: unknown) => log.warn("verdict failed", { error: err }));
+      await deps.verdict({ ...recap, roundLog: undefined }, shown, messageId).catch((err: unknown) => log.warn("verdict failed", { error: err }));
     }
   }
 

@@ -31,7 +31,6 @@ export const DEFAULT_STRINGS = {
   praise: "👑 Praise",
   blame: "💀 Blame",
   coachMe: "🧠 Coach me",
-  // Under a squad's verdict: something nobody on their team of five could do, by their agents' abilities.
   // Round by round, under a recap: only what the data can say (hits landed, never shots fired).
   /** {n} silly peeks in {rounds} rounds. */
   peeks: "🤡 {n} silly peeks in {rounds} rounds",
@@ -40,32 +39,33 @@ export const DEFAULT_STRINGS = {
   peekRound: "R{n}",
   peekFirst: "first to die",
   peekNoDamage: "0 damage",
-  peekAlone: "nobody near",
+  peekAlone: "no teammate near",
   /** {n}: the earlier round. */
   peekSpot: "same corner as R{n}",
   peekMore: "and {n} more",
   /** {hits} a round without a shotgun, then the share by place. */
   bulletsLanded: "🎯 {hits} hits a round · head {head}% · body {body}% · legs {legs}%",
   /** {n}: rounds with hits on someone and no kill. */
-  bulletsNoKill: "{n} rounds hit someone, killed nobody",
-  bulletsShotgun: "{n} shotgun rounds not counted",
+  bulletsNoKill: "rounds with hits and no kill: {n}",
+  bulletsShotgun: "rounds with a shotgun, not counted: {n}",
   // /deaths
   sideAttack: "Attack",
   sideDefence: "Defence",
   /** {who}, {map}. */
   deathsTitle: "{who} on {map}: where it ended",
-  deathsMatches: "From {n} matches",
-  deathsCount: "{n} deaths in {rounds} rounds",
-  deathsSilly: "{n} silly",
-  deathsSpot: "{n} in one spot",
+  deathsMatches: "Matches: {n}",
+  deathsCount: "deaths: {n} · rounds: {rounds}",
+  deathsSilly: "silly: {n}",
+  deathsSpot: "in one spot: {n}",
   keyDeath: "A death",
-  keySilly: "A silly peek: at least 3 of first to die, 0 damage, nobody near, same corner again",
+  keySilly: "A silly peek: at least 3 of first to die, 0 damage, no teammate near, same corner again",
   keySpot: "Dies here most (from 10 deaths up)",
   deathsNone: "No deaths on record there yet. The map fills up as **{who}** plays.",
   deathsNotOn: "The death map is only for people with recaps on. Turn them on in `/drip`.",
   deathsNotOnThem: "That person doesn't have recaps on, so there's no death map of them.",
-  deathsNoMap: "Pick a map from the list.",
+  deathsNoMap: "The bot doesn't have that map's picture yet. Try again later.",
   deathsFailed: "The map couldn't be drawn just now. Try again in a moment.",
+  // Under a squad's verdict: something nobody on their team of five could do, by their agents' abilities.
   gapBlock: "🧩 Nobody on this team had a long smoke.",
   gapFind: "🧩 Nobody on this team could reveal where the enemy was.",
   gapOpen: "🧩 Nobody on this team had a flash, a stun or a fast way in to open a site.",

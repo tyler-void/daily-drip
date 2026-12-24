@@ -243,7 +243,7 @@ export async function refreshCatalog(
       ...entries,
       prices: null,
       fandom,
-      names,
+      names: names ?? cached?.names ?? null, // old names beat none: recaps and round events are written with them
       // Retry next run rather than keep a catalog without links or names for the whole game version.
       incomplete: themes.data === null || fandom === null || names === null,
     };

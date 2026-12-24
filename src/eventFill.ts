@@ -18,17 +18,19 @@ export interface FillDeps {
   read(recap: MatchRecap, puuids: string[]): MatchEvents | null;
   /** Fills the log rows' own gaps from the same answer. */
   fillLog(recap: MatchRecap, puuids: Set<string>): Promise<void>;
+  now?: () => number;
 }
 
-/** Returns a step that handles one match, newest first, and says whether there may be more. A match that fails isn't tried again until a restart. */
+/** Returns a step that handles one match, newest first, and says whether there may be more. A match that can't be read is tried again after an hour, then ever later. */
 export function createEventFill(deps: FillDeps): () => Promise<boolean> {
-  const tried = new Set<string>();
+  const missed = new Map<string, { times: number; until: number }>();
+  const now = deps.now ?? Date.now;
   let done = 0;
   return async () => {
     const on = deps.on();
-    const have = await deps.events.ids();
+    const have = await deps.events.kept();
     const players = new Map<string, string[]>();
-    const rows = (await deps.rows()).filter((r) => on.has(r.puuid) && SCORED_QUEUES.includes(r.queue) && !have.has(r.matchId) && !tried.has(r.matchId)).sort((a, b) => b.at.localeCompare(a.at));
+    const rows = (await deps.rows()).filter((r) => on.has(r.puuid) && SCORED_QUEUES.includes(r.queue) && !have.get(r.matchId)?.has(r.puuid) && (missed.get(r.matchId)?.until ?? 0) <= now()).sort((a, b) => b.at.localeCompare(a.at));
     for (const r of rows) players.set(r.matchId, [...(players.get(r.matchId) ?? []), r.puuid]);
     const next = [...players][0];
     if (!next) {
@@ -37,13 +39,15 @@ export function createEventFill(deps: FillDeps): () => Promise<boolean> {
       return false;
     }
     const [matchId, puuids] = next;
-    tried.add(matchId);
+    const times = (missed.get(matchId)?.times ?? 0) + 1;
+    missed.set(matchId, { times, until: now() + Math.min(2 ** (times - 1), 72) * 3_600_000 });
     try {
       const recap = await deps.match(matchId);
       const events = recap && deps.read(recap, puuids);
       if (recap && events) {
         await deps.events.save(events);
         await deps.fillLog(recap, new Set(puuids));
+        if (puuids.every((p) => events.players[p])) missed.delete(matchId);
         done++;
       }
     } catch (err) {

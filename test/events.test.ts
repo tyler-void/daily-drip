@@ -17,7 +17,11 @@ type Kill = [killer: string, victim: string, time: number, at?: Point, where?: R
 const round = (kills: Kill[], mine: { dealt?: number; hits?: [number, number, number]; weapon?: string; away?: boolean } = {}, winner = "Red", attackers = "Blue") => ({ kills, stats: { me: { dealt: mine.dealt ?? 0, hits: mine.hits ?? [0, 0, 0], hitWho: 0, weapon: mine.weapon ?? "Vandal", away: mine.away ?? false } }, winner, attackers });
 const logOf = (rounds: ReturnType<typeof round>[]): RoundLog => ({
   rounds: rounds.map(({ stats, winner, attackers }) => ({ stats, winner, attackers }) as never),
-  kills: rounds.flatMap((r, i) => r.kills.map(([killer, victim, time, at = [0, 0], where = { m1: FAR, m2: FAR }]) => ({ round: i, time, killer, victim, at, where }))),
+  // Unless a test says who stood where: the mates still alive, far away.
+  kills: rounds.flatMap((r, i) => r.kills.map(([killer, victim, time, at = [0, 0], where], n) => ({
+    round: i, time, killer, victim, at,
+    where: where ?? Object.fromEntries(["m1", "m2"].filter((m) => m !== victim && !r.kills.slice(0, n).some((k) => k[1] === m)).map((m) => [m, FAR])),
+  }))),
 });
 const mine = (rounds: ReturnType<typeof round>[], role: string | null = "Duelist") => eventsOf(logOf(rounds), TEAMS, "me", "Jett", role);
 const kinds = (d: Death | undefined) => d?.silly?.map((r) => r.kind);
@@ -49,6 +53,18 @@ test("the same corner counts from an earlier round only, and a dead mate isn't c
   expect(twice.map((d) => d.silly)).toEqual([undefined, undefined]);
 });
 
+test("a revived mate is company again, and a mate who died isn't, whatever the data lists for them later", () => {
+  const near: Point = [100, 0];
+  expect(mine([round([["e1", "m1", 1], ["e1", "me", 5, [0, 0], { m1: near, m2: FAR }]])]).deaths[0]).toMatchObject({ nearest: 100 });
+  const [d] = mine([round([["e1", "m1", 1, near], ["e1", "me", 5]])]).deaths;
+  expect(d!.nearest).toBe(12728); // m2 only
+});
+
+test("a fall or their own spike is no trade", () => {
+  for (const killer of ["me", "m1"]) expect(mine([round([[killer, "me", 5], ["m2", killer, 6]])]).deaths[0]!.traded).toBe(false);
+  expect(mine([round([["e1", "me", 5], ["m1", "e1", 6]])]).deaths[0]!.traded).toBe(true);
+});
+
 test("a Sentinel alone is doing the job: they need the other three", () => {
   expect(mine([round([["e1", "me", 5]])], "Sentinel").deaths[0]!.silly).toBeUndefined();
   const base = { first: true, dealt: 0, nearest: 9000, at: [0, 0] as Point, round: 4, earlier: [{ round: 2, at: [0, 0] as Point }] };
@@ -60,13 +76,16 @@ test("clutches: the last one alive, against how many, and only a won round", () 
   const last: Kill[] = [["e1", "m1", 1], ["e1", "m2", 2], ["me", "e1", 3], ["me", "e2", 4]];
   expect(mine([round(last, {}, "Blue"), round(last, {}, "Red"), round([...last, ["e3", "me", 5]], {}, "Blue")]).clutches).toEqual([{ round: 1, against: 3 }, { round: 3, against: 3 }]);
   expect(mine([round([["e1", "me", 1], ["e1", "m1", 2], ["e1", "m2", 3]], {}, "Blue")]).clutches).toEqual([]);
+  // A mate standing there again was revived: no longer alone. A revived enemy counts again.
+  expect(mine([round([["e1", "m1", 1], ["e1", "m2", 2], ["me", "e1", 3, [0, 0], { m1: FAR }]], {}, "Blue")]).clutches).toEqual([]);
+  expect(mine([round([["m1", "e1", 1], ["e2", "m1", 2], ["e2", "m2", 3], ["me", "e2", 4, [0, 0], { e1: FAR }], ["me", "e3", 5, [0, 0], { e1: FAR }]], {}, "Blue")]).clutches).toEqual([{ round: 1, against: 2 }]);
 });
 
 test("bullets landed: by place, shotguns apart, and hits without a kill", () => {
   const e = mine([round([["me", "e1", 1]], { hits: [1, 2, 0] }), round([], { hits: [0, 3, 2] }), round([], { hits: [2, 9, 1], weapon: "Judge" }), round([], {}), round([], { hits: [5, 5, 5], away: true })]);
   expect(bullets(e)).toEqual({ rounds: 3, head: 1, body: 5, legs: 2, shotgunRounds: 1, shotgunHits: 12, noKill: 2 });
   const text = playerLines(e).join("\n");
-  expect(text).toBe("🎯 2.7 hits a round · head 13% · body 63% · legs 25% · 2 rounds hit someone, killed nobody · 1 shotgun rounds not counted");
+  expect(text).toBe("🎯 2.7 hits a round · head 13% · body 63% · legs 25% · rounds with hits and no kill: 2 · rounds with a shotgun, not counted: 1");
   expect(text).not.toMatch(/accura|fired|shots/i);
 });
 
@@ -74,7 +93,7 @@ const henrik = () => ({
   metadata: { match_id: "aaaaaaaa-0000-0000-0000-000000000001", is_completed: true, map: { id: "map-1", name: "Ascent" }, queue: { id: "competitive" }, started_at: "2026-12-24T10:00:00.000Z" },
   teams: [{ team_id: "Blue", won: false, rounds: { won: 0 } }, { team_id: "Red", won: true, rounds: { won: 1 } }],
   players: [["me", "Blue"], ["m1", "Blue"], ["stranger", "Red"]].map(([puuid, team_id]) => ({ puuid, team_id, name: puuid, tag: "1", agent: { id: "a" }, stats: { score: 1 } })),
-  rounds: [{ winning_team: "Red", winning_team_role: "Defender", stats: [{ player: { puuid: "me" }, stats: {}, economy: { weapon: { name: "Vandal" } }, damage_events: [{ player: { puuid: "stranger" }, damage: 30, headshots: 0, bodyshots: 1, legshots: 0 }, { player: { puuid: "me" }, damage: 50, headshots: 0, bodyshots: 1, legshots: 0 }] }] }],
+  rounds: [{ winning_team: "Red", winning_team_role: "Defender", plant: { player: { puuid: "me" }, site: "A", location: { x: 7, y: 8 } }, stats: [{ player: { puuid: "me" }, stats: {}, economy: { weapon: { name: "Vandal" } }, damage_events: [{ player: { puuid: "stranger" }, damage: 30, headshots: 0, bodyshots: 1, legshots: 0 }, { player: { puuid: "me" }, damage: 50, headshots: 0, bodyshots: 1, legshots: 0 }] }] }],
   kills: [{ round: 0, time_in_round_in_ms: 9, killer: { puuid: "stranger" }, victim: { puuid: "me" }, location: { x: 10, y: 20 }, player_locations: [{ player: { puuid: "m1" }, location: { x: 13, y: 24 } }, { player: { puuid: "stranger" }, location: { x: 1, y: 1 } }] }],
 });
 const nameOf = { agent: () => "Jett", role: () => "Duelist", map: "Ascent" };
@@ -84,6 +103,7 @@ test("from HenrikDev: sides, damage to enemies only, places; and nothing kept na
   const kept = matchEvents(recap, ["me"], nameOf)!;
   expect(kept.players.me!.rounds).toEqual([{ round: 1, side: "attack", won: false, hits: [0, 1, 0], dealt: 30, weapon: "Vandal", hitWho: 1, kills: 0 }]);
   expect(kept.players.me!.deaths).toEqual([{ round: 1, at: [10, 20], side: "attack", traded: false, nearest: 5 }]);
+  expect(kept.players.me!.plants).toEqual([{ round: 1, at: [7, 8], site: "A" }]);
   expect(JSON.stringify(kept)).not.toMatch(/stranger|m1/);
   expect(matchEvents(recap, ["nobody"], nameOf)).toBeNull();
   expect(matchEvents({ ...recap, roundLog: undefined }, ["me"], nameOf)).toBeNull();
@@ -95,7 +115,7 @@ test("from HenrikDev: sides, damage to enemies only, places; and nothing kept na
 test("the lines name the reasons, with the rounds played, three at most", () => {
   const e = mine(Array.from({ length: 5 }, () => round([["e1", "me", 5]])));
   expect(playerLines(e)).toEqual([
-    "🤡 5 silly peeks in 5 rounds: **R1** first to die, 0 damage, nobody near · **R2** first to die, 0 damage, nobody near, same corner as R1 · **R3** first to die, 0 damage, nobody near, same corner as R1 · and 2 more",
+    "🤡 5 silly peeks in 5 rounds: **R1** first to die, 0 damage, no teammate near · **R2** first to die, 0 damage, no teammate near, same corner as R1 · **R3** first to die, 0 damage, no teammate near, same corner as R1 · and 2 more",
   ]);
 });
 
@@ -125,7 +145,7 @@ test("the map: axes swapped as the game has them, a dot per death, another shape
 let dir: string;
 beforeEach(async () => void (dir = await mkdtemp(join(tmpdir(), "drip-events-"))));
 afterEach(() => rm(dir, { recursive: true, force: true }));
-const player = (deaths: Death[] = []): PlayerEvents => ({ agent: "Jett", role: "Duelist", deaths, kills: [], rounds: [{ round: 1, side: "attack", won: true, hits: [0, 0, 0], dealt: 0, weapon: null, hitWho: 0, kills: 0 }], clutches: [] });
+const player = (deaths: Death[] = []): PlayerEvents => ({ agent: "Jett", role: "Duelist", deaths, kills: [], rounds: [{ round: 1, side: "attack", won: true, hits: [0, 0, 0], dealt: 0, weapon: null, hitWho: 0, kills: 0 }], plants: [], clutches: [] });
 const kept = (n: number, players: Record<string, PlayerEvents>, map = "Ascent"): MatchEvents => ({ v: 1, matchId: `aaaaaaaa-0000-0000-0000-${String(n).padStart(12, "0")}`, at: `2026-12-${10 + n}T00:00:00.000Z`, queue: "competitive", map, mapId: "map-1", players });
 
 test("the store: a file per match, players merged, a broken file skipped, no odd file names", async () => {
@@ -138,17 +158,26 @@ test("the store: a file per match, players merged, a broken file skipped, no odd
   expect(await readdir(join(dir, "events"))).toHaveLength(2);
   expect(JSON.stringify((await again.of("me"))[1])).not.toContain("mate");
   await expect(store.save({ ...kept(1, {}), matchId: "../../state" })).rejects.toThrow();
-  expect((await createEventStore(dir).ids()).size).toBe(0);
+  expect((await createEventStore(dir).kept()).size).toBe(0);
+  // Asked for while the first save is still being written: nothing goes missing from memory.
+  const early = createEventStore(join(dir, "early"));
+  await Promise.all([...Array.from({ length: 9 }, (_, n) => early.save(kept(n + 1, { me: player() }))), early.of("me"), early.kept()]);
+  expect(await early.of("me")).toHaveLength(9);
+  // A folder that can't be read is an error, never an empty history to write over.
+  await writeFile(join(dir, "file"), "");
+  await expect(createEventStore(join(dir, "file")).of("me")).rejects.toThrow();
   expect(await readFile(join(dir, "broken.json"), "utf8")).toBe("{");
 });
 
-test("older matches: newest first, only logged players who still have recaps on, each asked for once", async () => {
+test("older matches: newest first, only logged players who still have recaps on; one that fails waits an hour, someone new in a kept match is added", async () => {
   const events = createEventStore(join(dir, "events"));
   await events.save(kept(9, { me: player() }));
   const row = (n: number, puuid: string, queue = "competitive") => ({ matchId: kept(n, {}).matchId, at: kept(n, {}).at, queue, puuid }) as never;
   const asked: string[] = [];
   const filled: string[][] = [];
+  let t = 0;
   const step = createEventFill({
+    now: () => t,
     rows: async () => [row(1, "me"), row(3, "me"), row(3, "off"), row(4, "me", "deathmatch"), row(5, "off"), row(2, "me"), row(9, "me")],
     events, on: () => new Set(["me"]),
     match: async (id) => { asked.push(id.slice(-1)); if (id.endsWith("2")) throw new Error("down"); return { matchId: id } as never; },
@@ -160,6 +189,15 @@ test("older matches: newest first, only logged players who still have recaps on,
   expect(filled).toEqual([["me"], ["me"]]);
   expect(await step()).toBe(false);
   expect(asked).toHaveLength(3);
+  t = 3_600_000;
+  expect(await step()).toBe(true);
+  t += 3_600_000;
+  expect(await step()).toBe(false); // the second wait is longer
+  expect(asked.slice(3)).toEqual(["2"]);
+  await events.save(kept(4, { someone: player() }));
+  const second = createEventFill({ rows: async () => [row(4, "me")], events, on: () => new Set(["me"]), match: async (id) => ({ matchId: id }) as never, read: (_r, puuids) => kept(4, Object.fromEntries(puuids.map((p) => [p, player()]))), fillLog: async () => {} });
+  expect(await second()).toBe(true);
+  expect([...(await events.kept()).get(kept(4, {}).matchId)!].sort()).toEqual(["me", "someone"]);
 });
 
 // ---------- /deaths ----------
@@ -172,7 +210,8 @@ function deaths(events: Pick<EventStore, "of">) {
   const x = createDeathCommands({ roster: () => roster, events: events as EventStore, names: () => ({ maps: {}, agents: {}, ranks: {}, minimaps: { "map-1": MINIMAP } }), userName: (id) => (id === "1" ? "me.discord" : "quiet"), render: async (i) => (drawn.push(i), new Uint8Array([1])), image: async () => null });
   const run = async (options: Record<string, string>, user = "1") => {
     let said: any;
-    await x.command({ user: { id: user }, options: { getString: (n) => options[n] ?? null }, deferReply: async () => {}, editReply: async (r) => void (said = r) });
+    let deferred = false;
+    await x.command({ user: { id: user }, options: { getString: (n) => options[n] ?? null }, deferReply: async () => void (deferred = true), editReply: async (r) => { expect(deferred).toBe(true); said = r; } });
     return said;
   };
   return { ...x, run, drawn };
@@ -188,7 +227,7 @@ test("/deaths: for people with recaps on only; one map, one side or both; pings 
   const reply = await x.run({ map: "ascent" });
   expect(x.drawn[0]).toMatchObject({ map: "Ascent", matches: 2, rounds: { attack: 2, defence: 0 }, side: null });
   expect(x.drawn[0].deaths).toHaveLength(3);
-  expect(reply.files[0].description).toContain("3 deaths in 2 rounds, 1 silly");
+  expect(reply.files[0].description).toContain("deaths: 3 · rounds: 2, silly: 1");
   expect(reply.allowedMentions).toEqual({ parse: [] });
   await x.run({ map: "Ascent", side: "defence" });
   expect(x.drawn[1].deaths).toHaveLength(1);

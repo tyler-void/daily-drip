@@ -81,8 +81,8 @@ export async function renderDeathMap(input: DeathMapInput): Promise<Uint8Array> 
   const tree = el(
     "div",
     { width, flexDirection: "column", gap: 24, padding: 48, backgroundImage: `radial-gradient(circle at 8% 0%, ${T.halo1}44 0%, transparent 36%), radial-gradient(circle at 100% 100%, ${T.danger}1c 0%, transparent 40%)` },
-    el("div", { flexDirection: "column", gap: 4 },
-      el("div", { fontFamily: "Bricolage", fontWeight: 800, fontSize: 46, color: T.ink, letterSpacing: -1 }, fill(S().deathsTitle, { who: input.player.split("#")[0]?.slice(0, 20) ?? "", map: input.map })),
+    el("div", { flexDirection: "column", gap: 4, width: width - 2 * 48 },
+      el("div", { width: width - 2 * 48, fontFamily: "Bricolage", fontWeight: 800, fontSize: sides.length === 1 ? 38 : 46, lineHeight: 1.15, color: T.ink, letterSpacing: -1 }, fill(S().deathsTitle, { who: input.player.split("#")[0]?.slice(0, 20) ?? "", map: input.map })),
       el("div", { ...sans, fontSize: 20, color: T.inkMuted }, fill(S().deathsMatches, { n: input.matches })),
     ),
     el("div", { gap: 24 }, ...panels),
