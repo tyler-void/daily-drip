@@ -76,7 +76,7 @@ export async function renderDeathMap(input: DeathMapInput): Promise<Uint8Array> 
     );
   });
   const width = sides.length * (PANEL + 42) + (sides.length - 1) * 24 + 2 * 48;
-  const key = (mark: ReturnType<typeof el>, text: string) => el("div", { alignItems: "center", gap: 10 }, mark, el("div", { ...sans, fontSize: 18, color: T.inkMuted }, text));
+  const key = (mark: ReturnType<typeof el>, text: string) => el("div", { alignItems: "center", gap: 10 }, mark, el("div", { ...sans, fontSize: 18, lineHeight: 1.35, maxWidth: width - 2 * 48 - 40, color: T.inkMuted }, text));
   const cross = `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><path d="M3 3L17 17M17 3L3 17" stroke="${T.danger}" stroke-width="4" stroke-linecap="round"/></svg>`).toString("base64")}`;
   const tree = el(
     "div",
