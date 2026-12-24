@@ -1,5 +1,5 @@
 // Entry point: the Discord bot plus the schedulers.
-// Runs once at start, then after every shop reset; answers /drip, /recap, /blame and /praise, and
+// Runs once at start, then after every shop reset; answers /drip, /recap, /deaths, /blame and /praise, and
 // the buttons under its posts, in between. With TOKEN_KEY set, members can link their own Riot
 // account (spec: Accounts).
 // With RECAP=on, match recaps are posted after games (Match Recap Spec).
@@ -16,10 +16,13 @@ import { loadConfig } from "./config.ts";
 import { createHttp, serveHttp } from "./http.ts";
 import { createWeb, webKey, webSkins } from "./web.ts";
 import { createPalettes } from "./palette.ts";
+import { createDeathCommands, deathsCommand, listenForDeathCommands } from "./deathCommands.ts";
+import { createEventFill } from "./eventFill.ts";
+import { createEventStore, type MatchEvents, matchEvents } from "./events.ts";
 import { kitProblems, KIT_PATCH } from "./kits.ts";
 import { createMatchLog } from "./matchLog.ts";
 import { withPerformance } from "./performance.ts";
-import { setRoleProfiles } from "./roles.ts";
+import { roleOf, setRoleProfiles } from "./roles.ts";
 import { createLock } from "./lock.ts";
 import { Events } from "discord.js";
 import { addSecret, log } from "./log.ts";
@@ -130,7 +133,7 @@ log.info("connected to Discord", { as: client.user.tag });
 try {
   await checkDiscordSetup(client, config.DISCORD_GUILD_ID, config.DISCORD_CHANNEL_ID);
   // Four commands; everything else is buttons, menus and forms (src/panel.ts).
-  await registerCommands(client, config.DISCORD_GUILD_ID, [dripCommand, ...(recapOn ? [recapCommand, blameCommand, praiseCommand] : [])]);
+  await registerCommands(client, config.DISCORD_GUILD_ID, [dripCommand, ...(recapOn ? [recapCommand, blameCommand, praiseCommand, deathsCommand] : [])]);
 } catch (err) {
   log.error(`Discord setup: ${err instanceof DiscordSetupError ? err.message : String(err)}`);
   await client.destroy();
@@ -333,6 +336,8 @@ const recapScheduler = recapOn ? startRecaps() : null;
 
 // Every tracked player's matches, for the web page's stats (src/matchLog.ts).
 const matchLog = createMatchLog("data/matches.jsonl");
+// Their rounds, for /deaths: one small file per match (src/events.ts).
+const eventStore = createEventStore("data/events");
 // The coach and the verdict lines know each player's usual role from it.
 setRoleProfiles((puuid) => matchLog.profileOf(puuid));
 void matchLog.rows().catch((err: unknown) => log.warn("the match log can't be read", { error: err }));
@@ -488,6 +493,14 @@ function startRecaps() {
   // Matches read through Riot lack the Performance Score: it's added from HenrikDev before they're judged.
   const topUp = (recap: MatchRecap) => withPerformance(recap, henrik, config.RIOT_SHARD ?? "ap");
 
+  /** What's kept of a match's rounds for these players. */
+  const roundsOf = (recap: MatchRecap, puuids: string[]): MatchEvents | null => {
+    const names = catalog?.names ?? null;
+    const byAgent = new Map(recap.players.map((p) => [p.agentId, p]));
+    const map = recap.mapName ?? names?.maps[recap.mapId] ?? names?.maps[recap.mapId.toLowerCase()] ?? recap.mapId;
+    return matchEvents(recap, puuids, { agent: (id) => names?.agents[id] ?? "?", role: (id) => (byAgent.has(id) ? roleOf(byAgent.get(id) as RecapPlayer, names) : null), map });
+  };
+
   const poller = createRecapPoller({
     topUp,
     linked: () => people().filter((p) => p.linked),
@@ -507,6 +520,8 @@ function startRecaps() {
       const discordIds = logged(state.recap.roster);
       const rrAfter = Object.fromEntries(Object.entries(rr).flatMap(([puuid, r]) => (typeof r === "object" ? [[puuid, r.after]] : [])));
       void matchLog.add(recap, new Set(Object.keys(discordIds)), catalog?.names ?? null, { discordIds, rrAfter }).catch((err: unknown) => log.warn("match log write failed", { error: err }));
+      const events = roundsOf(recap, Object.keys(discordIds));
+      if (events) void eventStore.save(events).catch((err: unknown) => log.warn("round events write failed", { error: err }));
     },
     // After a match with two or more tracked teammates: MVP and bottom frag, as a reply to the recap.
     verdict:
@@ -560,6 +575,22 @@ function startRecaps() {
       tips,
     });
   listenForRecapCommands(client, recapActions);
+
+  listenForDeathCommands(client, createDeathCommands({ roster: () => state.recap.roster, events: eventStore, names: () => catalog?.names ?? null, userName: (id) => client.users.cache.get(id)?.username ?? null }));
+
+  // Matches logged before rounds were kept, one a minute: at most 3 of HenrikDev's 20 units, so recaps never wait for it.
+  if (henrik) {
+    const fillOne = createEventFill({
+      rows: () => matchLog.rows(),
+      events: eventStore,
+      on: () => new Set(Object.keys(logged(state.recap.roster))),
+      match: (matchId) => henrik.match(config.RIOT_SHARD ?? "ap", matchId),
+      read: roundsOf,
+      fillLog: (recap, puuids) => matchLog.add(recap, puuids, catalog?.names ?? null, { discordIds: logged(state.recap.roster) }),
+    });
+    const timer = setInterval(() => void fillOne().catch((err: unknown) => log.warn("filling in older matches failed", { error: err })), 60_000);
+    timer.unref();
+  }
 
   // /praise and /blame: the squad is who's in the caller's voice channel, else everyone the bot knows.
   const voiceMates = (userId: string): string[] | null => {

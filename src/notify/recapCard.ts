@@ -85,7 +85,7 @@ export type FontSpec = { name: string; data: ArrayBuffer; weight: 400 | 500 | 60
 let fontsPromise: Promise<FontSpec[]> | null = null;
 let wasmPromise: Promise<void> | null = null;
 
-function fonts(): Promise<FontSpec[]> {
+export function fonts(): Promise<FontSpec[]> {
   fontsPromise ??= Promise.all(
     (
       [
@@ -105,7 +105,7 @@ function fonts(): Promise<FontSpec[]> {
   return fontsPromise;
 }
 
-function wasm(): Promise<void> {
+export function wasm(): Promise<void> {
   wasmPromise ??= (async () => {
     const path = Bun.resolveSync("@resvg/resvg-wasm/index_bg.wasm", import.meta.dir);
     await initWasm(await readFile(path));
@@ -328,11 +328,11 @@ export async function loadArt(recap: MatchRecap, names: CatalogNames | null, fet
 
 // ---------- layout ----------
 
-type Node = { type: string; props: Record<string, unknown> };
+export type Node = { type: string; props: Record<string, unknown> };
 type Child = Node | string | null | false | undefined;
 
 /** A Satori element. Every div with more than one child is a flex box. */
-function el(type: string, style: Record<string, unknown>, ...children: Child[]): Node {
+export function el(type: string, style: Record<string, unknown>, ...children: Child[]): Node {
   const kids = children.filter((c): c is Node | string => c !== null && c !== false && c !== undefined);
   return { type, props: { style: { display: "flex", ...style }, children: kids.length === 1 ? kids[0] : kids } };
 }
@@ -341,10 +341,10 @@ function img(src: string, style: Record<string, unknown>): Node {
   return { type: "img", props: { src, style } };
 }
 
-const mono = { fontFamily: "Geist Mono" };
-const sans = { fontFamily: "Geist" };
+export const mono = { fontFamily: "Geist Mono" };
+export const sans = { fontFamily: "Geist" };
 
-function overline(text: string, color: string = T.inkMuted): Node {
+export function overline(text: string, color: string = T.inkMuted): Node {
   return el("div", { ...mono, fontSize: 15, fontWeight: 500, letterSpacing: 2.4, textTransform: "uppercase", color }, text);
 }
 
@@ -501,7 +501,7 @@ const BACKDROP_HEIGHT = 300;
  * The final SVG, bottom to top: the ground, the map's splash faded into it, Satori's card, and the
  * grain (Enhalation's grain.svg: feTurbulence .85, 3 octaves, stitched) over everything.
  */
-function compose(card: string, width: number, height: number, map: string | null): string {
+export function compose(card: string, width: number, height: number, map: string | null): string {
   const inner = card.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
   const backdrop = map
     ? `<image href="${map}" x="0" y="0" width="${width}" height="${BACKDROP_HEIGHT}" preserveAspectRatio="xMidYMid slice" opacity="0.24"/>` +

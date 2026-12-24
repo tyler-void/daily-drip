@@ -48,6 +48,7 @@ export function helpEmbed(info: HelpInfo, opts: { isOwner: boolean; shared: bool
         fill(S().helpRecapsOn, { channel: `<#${info.recapChannelId}>` }),
         S().helpRecapsButtons,
         S().helpRecapCommand,
+        S().helpDeaths,
       ].join("\n"),
     });
     fields.push({

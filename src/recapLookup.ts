@@ -93,7 +93,8 @@ export function createMatchCache(max = 300): MatchCache {
     set(recap) {
       if (!recap.completed) return;
       map.delete(recap.matchId);
-      map.set(recap.matchId, recap);
+      // Nobody asks a kept match for its rounds, and they're most of its size.
+      map.set(recap.matchId, recap.roundLog ? { ...recap, roundLog: undefined } : recap);
       if (map.size > max) map.delete(map.keys().next().value as string);
     },
   };

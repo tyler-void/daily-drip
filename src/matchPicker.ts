@@ -75,7 +75,8 @@ export function createMatchPicker(deps: MatchPickerDeps): MatchPicker {
     const puuid = target.kind === "person" ? target.person.puuid : target.account.puuid;
     const hit = lists.get(puuid);
     if (hit && now() - hit.at < LIST_TTL) return hit.list;
-    const list = recentMatches(target, MAX_MATCH_NUMBER, deps.lookup).catch((err: unknown) => {
+    // Without their rounds, which are most of a match's size and no use in a list.
+    const list = recentMatches(target, MAX_MATCH_NUMBER, deps.lookup).then((all) => all.map((m) => (m.recap?.roundLog ? { ...m, recap: { ...m.recap, roundLog: undefined } } : m))).catch((err: unknown) => {
       lists.delete(puuid);
       throw err;
     });
