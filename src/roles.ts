@@ -62,6 +62,6 @@ export function roleFact(p: RecapPlayer, names: CatalogNames | null): string | n
   const now = `Role this match: ${role}.`;
   if (!usual?.main) return `${now} Usual role: not enough matches to say.`;
   const over = `their last ${usual.matches} competitive matches`;
-  if (usual.main === "flex") return `${now} Usual role: flex (no single role in half of ${over}).`;
+  if (usual.main === "flex") return `${now} Usual role: flex (no one role makes up most of ${over}).`;
   return `${now} Usually plays ${usual.main} (${usual.shares[0]?.percent}% of ${over})${usual.main === role ? "" : ", so off-role here"}.`;
 }

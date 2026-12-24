@@ -121,7 +121,7 @@ export const DEFAULT_LINES: VerdictLines = {
     "{name}: {acs} ACS. The scoreboard would like a word.",
     "Last-place check: {name}. Warming up in the range is free, by the way.",
     "{name} went {kda} and still asked for the Op.",
-    "Moment of silence for {name}'s {adr} ADR.",
+    "Moment of silence for {name}: {kda}, and still last.",
   ],
   judged: {
     blame: {
