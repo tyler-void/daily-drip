@@ -38,6 +38,8 @@ export interface PostedMatch {
   rrPending: string[];
   /** Everyone tracked in the match, to rebuild the message when RR arrives. */
   tracked: string[];
+  /** Linked friends shown beside them, who haven't turned recaps on (never pinged, no RR). */
+  friends?: string[];
   late: boolean;
 }
 

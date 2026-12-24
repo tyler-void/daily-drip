@@ -50,6 +50,8 @@ export function ensureOwnerEntry(roster: Roster, owner: { discordUserId: string;
 /** /recap on: the owner or a linked member joins (or rejoins) the linked tier. */
 export function turnOn(roster: Roster, userId: string, standing: Standing, riotName: string | null, now = new Date()): Result<RosterEntry> {
   const existing = roster[userId];
+  // Matches from while they were off stay unposted: the poller looks no further back than addedAt.
+  if (existing && !existing.enabled) existing.addedAt = now.toISOString();
   if (existing?.tier === "followed") {
     existing.enabled = true;
     return { ok: true, value: existing };
@@ -68,9 +70,12 @@ export function turnOn(roster: Roster, userId: string, standing: Standing, riotN
   return { ok: true, value: entry };
 }
 
-/** /recap off: stops recaps, keeps the entry. */
-export function turnOff(roster: Roster, userId: string): Result<RosterEntry> {
-  const entry = roster[userId];
+/**
+ * Recaps off: no recaps of their matches, and out of their friends' too. The entry stays, or is made
+ * for a linked person who never had one: it's what remembers the choice.
+ */
+export function turnOff(roster: Roster, userId: string, standing: Standing = { kind: "none" }, riotName: string | null = null, now = new Date()): Result<RosterEntry> {
+  const entry = roster[userId] ?? (standing.kind !== "none" && standing.puuid ? (roster[userId] = linkedEntry(userId, standing.puuid, riotName, false, now)) : null);
   if (!entry) return { ok: false, reason: S().rosterNotOn };
   entry.enabled = false;
   return { ok: true, value: entry };
@@ -105,28 +110,42 @@ export function join(
   return { ok: true, value: entry };
 }
 
-/** /recap leave: a followed member deletes their entry. Linked people turn recaps off instead. */
-export function leave(roster: Roster, userId: string): Result<RosterEntry> {
+/** Stop following: the entry is deleted. For someone who has linked since, it becomes "off": deleting it would show them in friends' recaps. */
+export function leave(roster: Roster, userId: string, standing: Standing = { kind: "none" }, now = new Date()): Result<RosterEntry> {
   const entry = roster[userId];
   if (!entry) return { ok: false, reason: S().rosterNotOn };
   if (entry.tier === "linked") return { ok: false, reason: S().rosterLinkedLeave };
   delete roster[userId];
+  if (standing.kind !== "none") turnOff(roster, userId, standing, entry.riotName, now);
   return { ok: true, value: entry };
 }
 
 /**
- * /recap remove (owner only; the caller checks): deletes a followed entry, or switches a linked one
- * off. The owner can never add anyone.
+ * /recap remove (owner only; the caller checks): deletes a followed entry, or switches a linked
+ * person off, on the list or not. The owner can never add anyone.
  */
-export function remove(roster: Roster, userId: string): Result<{ entry: RosterEntry; deleted: boolean }> {
-  const entry = roster[userId];
+export function remove(roster: Roster, userId: string, standing: Standing = { kind: "none" }, riotName: string | null = null, now = new Date()): Result<{ entry: RosterEntry; deleted: boolean }> {
+  const entry = roster[userId] ?? (turnOff(roster, userId, standing, riotName, now).ok ? roster[userId] : undefined);
   if (!entry) return { ok: false, reason: S().rosterUserNotOn };
   if (entry.tier === "followed") {
-    delete roster[userId];
+    leave(roster, userId, standing, now);
     return { ok: true, value: { entry, deleted: true } };
   }
   entry.enabled = false;
   return { ok: true, value: { entry, deleted: false } };
+}
+
+/** A member linked another Riot account: their entry follows them, on or off. True when it changed. */
+export function onRelink(roster: Roster, userId: string, puuid: string | null, riotName: string | null, now = new Date()): boolean {
+  const entry = roster[userId];
+  if (entry?.tier !== "linked" || !puuid || entry.puuid === puuid) return false;
+  Object.assign(entry, { puuid, riotName, addedAt: now.toISOString() });
+  return true;
+}
+
+/** Whose matches go in the match log, and so on the web app's stats page: PUUID -> Discord user, of those with recaps on only. */
+export function logged(roster: Roster): Record<string, string> {
+  return Object.fromEntries(active(roster).map((e) => [e.puuid, e.discordUserId]));
 }
 
 /** A member unlinked: their linked recap entry goes with them (spec). */

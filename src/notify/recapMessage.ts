@@ -23,14 +23,14 @@ export type RrState = RrUpdate | "pending" | "none";
 
 export interface RecapInput {
   recap: MatchRecap;
-  /** PUUIDs of roster members in this match. */
+  /** PUUIDs of the people shown: roster members in this match, and linked friends on their team. */
   tracked: string[];
   /** By PUUID; only competitive matches have RR. */
   rr: Record<string, RrState>;
   names: CatalogNames | null;
   /** Found by the daily sweep, not by a live poll. */
   late?: boolean;
-  /** PUUID -> Discord user ID of each tracked player: their mention, and who gets pinged. */
+  /** PUUID -> Discord user ID of each roster member: their mention, and who gets pinged. Friends without recaps on aren't in it. */
   discordIds?: Record<string, string>;
   /** Riot IDs the bot knows (by PUUID), for players whose name the match data leaves blank. */
   riotNames?: Record<string, string>;

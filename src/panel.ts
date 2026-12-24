@@ -157,11 +157,11 @@ export function panelMessage(v: PanelView): { content: string; embeds: APIEmbed[
       name: S().recapsField,
       value: !r
         ? hasShop
-          ? fill(S().recapsOffLinked, { channel: `<#${v.recapChannelId}>` })
+          ? fill(S().recapsFriendsOnly, { channel: `<#${v.recapChannelId}>` })
           : v.canFollow
             ? fill(S().recapsNotFollowing, { channel: `<#${v.recapChannelId}>` })
             : S().recapsNeedLink
-        : `${r.enabled ? S().onBold : S().offBold}${r.tier === "followed" ? fill(S().followingName, { name: r.riotName ?? S().yourRiotId }) : ""} · ${r.trigger === "poll" ? S().checksPoll : S().checksPresence}`,
+        : `${r.enabled ? S().onBold : `${S().offBold}${hasShop ? S().recapsOffEverywhere : ""}`}${r.tier === "followed" ? fill(S().followingName, { name: r.riotName ?? S().yourRiotId }) : ""} · ${r.trigger === "poll" ? S().checksPoll : S().checksPresence}`,
       inline: false,
     });
   }
@@ -186,7 +186,8 @@ export function panelMessage(v: PanelView): { content: string; embeds: APIEmbed[
   if (v.linking && v.account.kind === "none") account.push(button(ID.link, S().btnLink, ButtonStyle.Success));
   if (v.recaps) {
     const r = v.recap;
-    if (hasShop) account.push(r?.enabled ? button(ID.recapOff, S().btnRecapsOn, ButtonStyle.Success) : button(ID.recapOn, S().btnRecapsOff));
+    if (hasShop && !r) account.push(button(ID.recapOn, S().btnRecapsJoin), button(ID.recapOff, S().btnRecapsOut));
+    else if (hasShop) account.push(r?.enabled ? button(ID.recapOff, S().btnRecapsOn, ButtonStyle.Success) : button(ID.recapOn, S().btnRecapsOff));
     else if (v.canFollow) account.push(r ? button(ID.leave, S().btnStopFollowing, ButtonStyle.Danger) : button(ID.follow, S().btnFollow));
     if (r) account.push(button(ID.trigger, r.trigger === "poll" ? S().btnTriggerPoll : S().btnTriggerPresence));
     account.push(button(ID.list, S().btnList));

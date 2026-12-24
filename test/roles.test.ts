@@ -68,6 +68,19 @@ test("a match read through Riot gets its scores from HenrikDev, and goes out wit
     expect(await withPerformance(r, api(async () => henrik), "ap")).toBe(r); // a miss isn't asked for again right away
     expect(asked).toBe(0);
   }
+  // One gives up waiting, another gets the shared answer: the match isn't a miss after that.
+  const late = riotMatch();
+  const slower = api(() => new Promise((resolve) => setTimeout(() => resolve(henrik), 20)));
+  const [gaveUp, got] = await Promise.all([withPerformance(late, slower, "ap", 5), withPerformance(late, slower, "ap", 100)]);
+  expect([gaveUp.players[0]!.perf, got.players[0]!.perf]).toEqual([null, 250]);
+  expect((await withPerformance(late, api(async () => henrik), "ap")).players[0]!.perf).toBe(250);
+  // Two people judging the same match at once share one request, and its answer.
+  const shared = riotMatch();
+  asked = 0;
+  const slow = api(() => new Promise((resolve) => setTimeout(() => resolve(henrik), 5)));
+  const both = await Promise.all([withPerformance(shared, slow, "ap"), withPerformance(shared, slow, "ap")]);
+  expect(both.map((m) => m.players[0]!.perf)).toEqual([250, 250]);
+  expect(asked).toBe(1);
   asked = 0;
   for (const skip of [full, { ...riot, queue: "deathmatch" }, { ...riot, completed: false }]) expect(await withPerformance(skip, api(async () => henrik), "ap")).toBe(skip);
   expect(await withPerformance(riot, null, "ap")).toBe(riot);
