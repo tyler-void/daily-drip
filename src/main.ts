@@ -332,12 +332,12 @@ for (const account of Object.values(state.accounts)) {
 }
 
 let recapActions: RecapActions | null = null;
-const recapScheduler = recapOn ? startRecaps() : null;
-
 // Every tracked player's matches, for the web page's stats (src/matchLog.ts).
 const matchLog = createMatchLog("data/matches.jsonl");
 // Their rounds, for /deaths: one small file per match (src/events.ts).
 const eventStore = createEventStore("data/events");
+const recapScheduler = recapOn ? startRecaps() : null;
+
 // The coach and the verdict lines know each player's usual role from it.
 setRoleProfiles((puuid) => matchLog.profileOf(puuid));
 void matchLog.rows().catch((err: unknown) => log.warn("the match log can't be read", { error: err }));
