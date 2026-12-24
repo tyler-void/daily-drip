@@ -14,9 +14,9 @@ import { type Roster, turnOff, turnOn } from "../src/roster.ts";
 const TEAMS = new Map([["me", "Blue"], ["m1", "Blue"], ["m2", "Blue"], ["e1", "Red"], ["e2", "Red"], ["e3", "Red"]]);
 const FAR: Point = [9000, 9000];
 type Kill = [killer: string, victim: string, time: number, at?: Point, where?: Record<string, Point>];
-const round = (kills: Kill[], mine: { dealt?: number; hits?: [number, number, number]; weapon?: string; away?: boolean } = {}, winner = "Red", attackers = "Blue") => ({ kills, stats: { me: { dealt: mine.dealt ?? 0, hits: mine.hits ?? [0, 0, 0], hitWho: 0, weapon: mine.weapon ?? "Vandal", away: mine.away ?? false } }, winner, attackers });
+const round = (kills: Kill[], mine: { plant?: { by: string; time: number }; dealt?: number; hits?: [number, number, number]; weapon?: string; away?: boolean } = {}, winner = "Red", attackers = "Blue") => ({ kills, plant: mine.plant ? { ...mine.plant, at: null, site: "A" } : null, stats: { me: { dealt: mine.dealt ?? 0, hits: mine.hits ?? [0, 0, 0], hitWho: 0, weapon: mine.weapon ?? "Vandal", away: mine.away ?? false } }, winner, attackers });
 const logOf = (rounds: ReturnType<typeof round>[]): RoundLog => ({
-  rounds: rounds.map(({ stats, winner, attackers }) => ({ stats, winner, attackers }) as never),
+  rounds: rounds.map(({ stats, winner, attackers, plant }) => ({ stats, winner, attackers, plant }) as never),
   // Unless a test says who stood where: the mates still alive, far away.
   kills: rounds.flatMap((r, i) => r.kills.map(([killer, victim, time, at = [0, 0], where], n) => ({
     round: i, time, killer, victim, at,
@@ -51,6 +51,20 @@ test("the same corner counts from an earlier round only, and a dead mate isn't c
   expect(b!.silly).toEqual([{ kind: "noDamage" }, { kind: "alone", nearest: 12304 }, { kind: "sameSpot", round: 1 }]);
   const twice = mine([round([["e1", "me", 5, [0, 0], { m1: [10, 0] }], ["e1", "me", 90, [0, 0], { m1: [10, 0] }]])]).deaths; // revived, killed again
   expect(twice.map((d) => d.silly)).toEqual([undefined, undefined]);
+});
+
+test("outliving the explosion is no clutch; being alone before it is", () => {
+  const plant = { by: "m2", time: 1000 };
+  const boom = (time: number) => mine([round([["e1", "m1", 500], ["m2", "m2", time], ["m1", "e1", time + 1]], { plant }, "Blue")]).clutches;
+  expect(boom(46_000)).toEqual([]);
+  expect(boom(45_999)).toEqual([{ round: 1, against: 3 }]);
+});
+
+test("a plant is only the planter's, and every round's end is kept, away ones too", () => {
+  const e = mine([round([], { plant: { by: "m1", time: 1 } }, "Blue"), round([], { plant: { by: "me", time: 1 }, away: true }), round([], {}, null as never)]);
+  expect(e.plants).toEqual([{ round: 2, at: null, site: "A" }]);
+  expect(e.results).toEqual(["won", "lost", null]);
+  expect(e.rounds.map((r) => r.round)).toEqual([1, 3]);
 });
 
 test("a revived mate is company again, and a mate who died isn't, whatever the data lists for them later", () => {
@@ -93,7 +107,7 @@ const henrik = () => ({
   metadata: { match_id: "aaaaaaaa-0000-0000-0000-000000000001", is_completed: true, map: { id: "map-1", name: "Ascent" }, queue: { id: "competitive" }, started_at: "2026-12-24T10:00:00.000Z" },
   teams: [{ team_id: "Blue", won: false, rounds: { won: 0 } }, { team_id: "Red", won: true, rounds: { won: 1 } }],
   players: [["me", "Blue"], ["m1", "Blue"], ["stranger", "Red"]].map(([puuid, team_id]) => ({ puuid, team_id, name: puuid, tag: "1", agent: { id: "a" }, stats: { score: 1 } })),
-  rounds: [{ winning_team: "Red", winning_team_role: "Defender", plant: { player: { puuid: "me" }, site: "A", location: { x: 7, y: 8 } }, stats: [{ player: { puuid: "me" }, stats: {}, economy: { weapon: { name: "Vandal" } }, damage_events: [{ player: { puuid: "stranger" }, damage: 30, headshots: 0, bodyshots: 1, legshots: 0 }, { player: { puuid: "me" }, damage: 50, headshots: 0, bodyshots: 1, legshots: 0 }] }] }],
+  rounds: [{ winning_team: "Red", winning_team_role: "Defender", plant: { player: { puuid: "me" }, round_time_in_ms: 5000, site: "A", location: { x: 7, y: 8 } }, stats: [{ player: { puuid: "me" }, stats: {}, economy: { weapon: { name: "Vandal" } }, damage_events: [{ player: { puuid: "stranger" }, damage: 30, headshots: 0, bodyshots: 1, legshots: 0 }, { player: { puuid: "me" }, damage: 50, headshots: 0, bodyshots: 1, legshots: 0 }] }] }],
   kills: [{ round: 0, time_in_round_in_ms: 9, killer: { puuid: "stranger" }, victim: { puuid: "me" }, location: { x: 10, y: 20 }, player_locations: [{ player: { puuid: "m1" }, location: { x: 13, y: 24 } }, { player: { puuid: "stranger" }, location: { x: 1, y: 1 } }] }],
 });
 const nameOf = { agent: () => "Jett", role: () => "Duelist", map: "Ascent" };
@@ -145,7 +159,7 @@ test("the map: axes swapped as the game has them, a dot per death, another shape
 let dir: string;
 beforeEach(async () => void (dir = await mkdtemp(join(tmpdir(), "drip-events-"))));
 afterEach(() => rm(dir, { recursive: true, force: true }));
-const player = (deaths: Death[] = []): PlayerEvents => ({ agent: "Jett", role: "Duelist", deaths, kills: [], rounds: [{ round: 1, side: "attack", won: true, hits: [0, 0, 0], dealt: 0, weapon: null, hitWho: 0, kills: 0 }], plants: [], clutches: [] });
+const player = (deaths: Death[] = []): PlayerEvents => ({ agent: "Jett", role: "Duelist", deaths, kills: [], rounds: [{ round: 1, side: "attack", won: true, hits: [0, 0, 0], dealt: 0, weapon: null, hitWho: 0, kills: 0 }], results: ["won"], plants: [], clutches: [] });
 const kept = (n: number, players: Record<string, PlayerEvents>, map = "Ascent"): MatchEvents => ({ v: 1, matchId: `aaaaaaaa-0000-0000-0000-${String(n).padStart(12, "0")}`, at: `2026-12-${10 + n}T00:00:00.000Z`, queue: "competitive", map, mapId: "map-1", players });
 
 test("the store: a file per match, players merged, a broken file skipped, no odd file names", async () => {
