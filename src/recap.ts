@@ -479,7 +479,7 @@ function roundLogOf(match: unknown, teamIds: string[], teamOf: Map<string, strin
       }
       const plant = field(r, "plant");
       const planter = str(field(field(plant, "player"), "puuid"));
-      return { winner, plant: planter ? { by: planter, at: at(field(plant, "location")), site: str(field(plant, "site")) } : null, attackers: role?.startsWith("att") ? winner : role?.startsWith("def") ? other : null, stats };
+      return { winner, plant: planter ? { by: planter, time: num(field(plant, "round_time_in_ms")), at: at(field(plant, "location")), site: str(field(plant, "site")) } : null, attackers: role?.startsWith("att") ? winner : role?.startsWith("def") ? other : null, stats };
     }),
     kills: arr(field(match, "kills")).flatMap((k): RoundLog["kills"] => {
       const killer = str(field(field(k, "killer"), "puuid"));

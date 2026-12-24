@@ -68,7 +68,7 @@ export async function renderDeathMap(input: DeathMapInput): Promise<Uint8Array> 
     return el(
       "div",
       { flexDirection: "column", gap: 14, padding: 20, borderRadius: 26, backgroundColor: T.glassFillStrong, border: `1px solid ${T.glassEdge}` },
-      el("div", { alignItems: "baseline", justifyContent: "space-between", width: PANEL },
+      el("div", { flexDirection: "column", gap: 6, width: PANEL },
         el("div", { ...mono, fontSize: 22, fontWeight: 600, letterSpacing: 3, textTransform: "uppercase", color: side === "attack" ? T.halo1 : T.accent }, side === "attack" ? S().sideAttack : S().sideDefence),
         el("div", { ...sans, fontSize: 19, color: T.inkMuted }, facts.join("  ·  ")),
       ),
@@ -86,7 +86,7 @@ export async function renderDeathMap(input: DeathMapInput): Promise<Uint8Array> 
       el("div", { ...sans, fontSize: 20, color: T.inkMuted }, fill(S().deathsMatches, { n: input.matches })),
     ),
     el("div", { gap: 24 }, ...panels),
-    el("div", { gap: 32, flexWrap: "wrap" },
+    el("div", { gap: 32, rowGap: 14, flexWrap: "wrap", width: width - 2 * 48 },
       key(el("div", { width: 14, height: 14, borderRadius: 9999, backgroundColor: T.ink }), S().keyDeath),
       key({ type: "img", props: { src: cross, width: 20, height: 20, style: { width: 20, height: 20 } } } as ReturnType<typeof el>, S().keySilly),
       key(el("div", { width: 18, height: 18, borderRadius: 9999, border: `2px dashed ${T.halo1}` }), S().keySpot),
