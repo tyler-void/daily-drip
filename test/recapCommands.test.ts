@@ -231,3 +231,21 @@ test("/recap show: a match number beyond the history, and someone the bot doesn'
   await x.cmds.command(stranger.i);
   expect(stranger.events[1]?.options.content).toContain("aren't linked or followed");
 });
+
+test("Keep me out, for a linked member who never chose; the owner can do it too; neither is named in the list", async () => {
+  const x = setup();
+  expect(await x.cmds.off(MEMBER)).toContain("Recaps are off");
+  expect(x.roster[MEMBER]).toMatchObject({ tier: "linked", enabled: false, puuid: "p-member" });
+  expect(x.saves()).toBe(1);
+  expect(x.cmds.list()).toBe("Nobody gets match recaps yet.");
+  const y = setup();
+  await y.cmds.remove(OWNER, MEMBER);
+  expect(y.roster[MEMBER]?.enabled).toBe(false);
+  await y.cmds.remove(MEMBER, OWNER); // not theirs to do
+  expect(y.roster[OWNER]).toBeUndefined();
+  // Followed first, linked later, then left: off, and told so.
+  const z = setup();
+  z.roster[MEMBER] = { discordUserId: MEMBER, tier: "followed", enabled: true, trigger: "presence", puuid: "p-member", riotName: "M#1", region: "ap", addedAt: "" };
+  expect(await z.cmds.leave(MEMBER)).toContain("Recaps are off");
+  expect(z.roster[MEMBER]).toMatchObject({ tier: "linked", enabled: false });
+});

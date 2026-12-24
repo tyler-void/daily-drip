@@ -123,10 +123,10 @@ export function createRecapCommands(deps: RecapCommandDeps) {
     return result.ok ? (mode === "poll" ? S().triggerPollDone : S().triggerPresenceDone) : result.reason;
   }
 
-  /** Who gets recaps. */
+  /** Who gets recaps. People who are off aren't named: some only ever asked to be left out. */
   function list(): string {
-    const entries = Object.values(deps.roster()).sort((a, b) => a.addedAt.localeCompare(b.addedAt));
-    const lines = entries.map((e) => `- <@${e.discordUserId}> ${escapeMarkdown(nameOf(e))} · ${e.tier}${e.enabled ? "" : " · off"}${e.trigger === "poll" ? " · polled" : ""}`);
+    const entries = roster.active(deps.roster()).sort((a, b) => a.addedAt.localeCompare(b.addedAt));
+    const lines = entries.map((e) => `- <@${e.discordUserId}> ${escapeMarkdown(nameOf(e))} · ${e.tier}${e.trigger === "poll" ? " · polled" : ""}`);
     return lines.length ? `${fill(S().listHeader, { n: lines.length })}\n${lines.join("\n")}` : S().listEmpty;
   }
 

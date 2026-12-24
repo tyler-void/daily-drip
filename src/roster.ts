@@ -50,6 +50,8 @@ export function ensureOwnerEntry(roster: Roster, owner: { discordUserId: string;
 /** /recap on: the owner or a linked member joins (or rejoins) the linked tier. */
 export function turnOn(roster: Roster, userId: string, standing: Standing, riotName: string | null, now = new Date()): Result<RosterEntry> {
   const existing = roster[userId];
+  // Matches from while they were off stay unposted: the poller looks no further back than addedAt.
+  if (existing && !existing.enabled) existing.addedAt = now.toISOString();
   if (existing?.tier === "followed") {
     existing.enabled = true;
     return { ok: true, value: existing };
@@ -131,6 +133,19 @@ export function remove(roster: Roster, userId: string, standing: Standing = { ki
   }
   entry.enabled = false;
   return { ok: true, value: { entry, deleted: false } };
+}
+
+/** A member linked another Riot account: their entry follows them, on or off. True when it changed. */
+export function onRelink(roster: Roster, userId: string, puuid: string | null, riotName: string | null, now = new Date()): boolean {
+  const entry = roster[userId];
+  if (entry?.tier !== "linked" || !puuid || entry.puuid === puuid) return false;
+  Object.assign(entry, { puuid, riotName, addedAt: now.toISOString() });
+  return true;
+}
+
+/** Whose matches go in the match log, and so on the web app's stats page: PUUID -> Discord user, of those with recaps on only. */
+export function logged(roster: Roster): Record<string, string> {
+  return Object.fromEntries(active(roster).map((e) => [e.puuid, e.discordUserId]));
 }
 
 /** A member unlinked: their linked recap entry goes with them (spec). */

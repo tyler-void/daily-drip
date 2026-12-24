@@ -45,7 +45,7 @@ import { createRecapScheduler, isPlayingValorant } from "./recapScheduler.ts";
 import { authenticate } from "./riot/auth.ts";
 import { buildSignInUrl, LoginDeadError } from "./riot/login.ts";
 import { fetchHistory, fetchMatchDetails, fetchRrUpdates } from "./riot/matches.ts";
-import { active, ensureOwnerEntry, onUnlink, type RosterEntry, type Standing } from "./roster.ts";
+import { active, ensureOwnerEntry, logged, onRelink, onUnlink, type RosterEntry, type Standing } from "./roster.ts";
 import { createScheduler } from "./scheduler.ts";
 import { importKey } from "./secretbox.ts";
 import { createSessionCache } from "./sessions.ts";
@@ -203,6 +203,10 @@ const memberCommands: MemberCommands | undefined = memberDeps
         withLock(async () => {
           const linked = await completeLink(state.accounts, { discordUserId: user.id, discordUsername: user.username }, pasted, memberDeps);
           if (linked.ok) log.info("a member linked their Riot account", { member: linked.value.discordUsername });
+          if (linked.ok && onRelink(state.recap.roster, user.id, linked.value.puuid, linked.value.riotName)) {
+            sessions.drop(user.id); // signed in to the account they had before
+            await saveState(state);
+          }
           return linked.ok ? { ok: true, value: { riotName: linked.value.riotName } } : linked;
         }),
       unlink: (userId) =>
@@ -500,7 +504,7 @@ function startRecaps() {
     remember: (recap, rr) => {
       lookup.cache.set(recap);
       // The stats page's history: tracked players only, never the rest of the lobby.
-      const discordIds = Object.fromEntries(Object.values(state.recap.roster).map((e) => [e.puuid, e.discordUserId]));
+      const discordIds = logged(state.recap.roster);
       const rrAfter = Object.fromEntries(Object.entries(rr).flatMap(([puuid, r]) => (typeof r === "object" ? [[puuid, r.after]] : [])));
       void matchLog.add(recap, new Set(Object.keys(discordIds)), catalog?.names ?? null, { discordIds, rrAfter }).catch((err: unknown) => log.warn("match log write failed", { error: err }));
     },
